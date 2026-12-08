@@ -1,13 +1,9 @@
-import type * as vscode from 'vscode';
-
 import type { SpendTally } from './sessionSpend.js';
 import type { SupervisionScope } from './supervisors/supervision.js';
 
 export interface AgentState {
   id: number;
   sessionId: string;
-  /** Terminal reference — undefined for extension panel sessions */
-  terminalRef?: vscode.Terminal;
   /** Whether this agent was detected from an external source (VS Code extension panel, etc.) */
   isExternal: boolean;
   projectDir: string;

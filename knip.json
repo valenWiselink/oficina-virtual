@@ -10,7 +10,8 @@
     "fastify",
     "@fastify/cors",
     "@fastify/static",
-    "@fastify/websocket"
+    "@fastify/websocket",
+    "@playwright/test"
   ],
   "ignoreExportsUsedInFile": true,
   "ignore": [

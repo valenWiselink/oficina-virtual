@@ -31,7 +31,6 @@ function createLeadAgent(projectDir: string): AgentState {
   return {
     id: 1,
     sessionId: LEAD_SESSION,
-    terminalRef: undefined,
     isExternal: false,
     projectDir,
     jsonlFile: path.join(projectDir, `${LEAD_SESSION}.jsonl`),

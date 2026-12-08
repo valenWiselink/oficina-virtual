@@ -430,7 +430,7 @@ export const TERMINAL_DRAWER_RESIZE_HANDLE_PX = 6;
 
 // Mug shot: a square crop of the agent's front-facing sprite, shown in each
 // terminal tab in place of an "Agent N" label. Sprites are 16 wide × 32 tall;
-// the Clawd sheets (scripts/generate-clawd-sprites.mjs) stand in rows 15-28, so
+// the Clawd sheets (public/assets/characters) stand in rows 15-28, so
 // the crop starts at row 11 to frame the whole body with a little air.
 // Tweak these three to reframe: SIDE = zoom out/in, TOP = raise/lower the crop,
 // LEFT = shift left/right (negative centres a square wider than the sprite).
@@ -907,7 +907,7 @@ export const REPO_AREA_LABELS: Record<string, string> = {
 export const EXCURSION_SPEED_FACTOR = 2.5;
 /** Hand-off lines between subagents of a meeting (the junta prototype's violet). */
 export const FILE_LINK_COLOR = '#8a4fd6';
-/** Body colour of each bundled Clawd sheet (char_N.png, scripts/generate-clawd-sprites.mjs). */
+/** Body colour of each bundled Clawd sheet (public/assets/characters/char_N.png). */
 export const CLAWD_BODY_COLORS = ['#d97757', '#5b8def', '#4fae6b', '#9a6ad6', '#e2709a', '#8c8f99'];
 /** Graph view: the "Vos" landmark (where requests for you point) and the library. */
 export const GRAPH_VOS_COLOR = '#2a2521';

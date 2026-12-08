@@ -29,7 +29,6 @@ function createTestAgent(overrides: Partial<AgentState> = {}): AgentState {
   return {
     id: 1,
     sessionId: 'sess-1',
-    terminalRef: undefined,
     isExternal: false,
     projectDir: '/test',
     jsonlFile: '/test/session.jsonl',
@@ -665,7 +664,6 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     return {
       id,
       sessionId: `session-${id}`,
-      terminalRef: undefined,
       isExternal: false,
       projectDir: path.join(tempHome, 'nowhere'),
       jsonlFile: path.join(tempHome, 'nowhere', `session-${id}.jsonl`),
