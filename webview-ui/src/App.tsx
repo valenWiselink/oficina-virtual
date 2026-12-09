@@ -239,19 +239,6 @@ function App() {
   // conversation), and stays mounted so the bar can write to it.
   const jarvisId = jarvis?.id;
   jarvisIdRef.current = jarvisId;
-  // A Jarvis just launched opens its terminal before the office knows it is
-  // Jarvis (its identity comes right after): put that away, once.
-  const autoOpened = terminalDrawer.lastOpened;
-  const handledAutoOpen = useRef(-1);
-  const { close: closeDrawer, showTab: showDrawerTab } = terminalDrawer;
-  useEffect(() => {
-    if (jarvisId === undefined || autoOpened?.agentId !== jarvisId) return;
-    if (handledAutoOpen.current === autoOpened.seq) return;
-    handledAutoOpen.current = autoOpened.seq;
-    const other = terminalAgentIds.find((id) => id !== jarvisId);
-    if (other !== undefined) showDrawerTab(other);
-    closeDrawer();
-  }, [jarvisId, autoOpened, closeDrawer, showDrawerTab, terminalAgentIds]);
   const summonHome = jarvisHome(directories, officeViews);
   const summonJarvis =
     !officeReadOnly && terminalAvailable && summonHome

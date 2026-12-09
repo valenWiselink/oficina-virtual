@@ -1,5 +1,5 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { AgentRegistry } from '../agents/agentRegistry.js';
 import {
@@ -44,10 +44,6 @@ export interface TerminalDrawerController {
   isOpen: boolean;
   /** Open size along the dock's axis: width at the sides, height top/bottom. */
   sizePx: number;
-  /** The newest terminal the drawer saw appear (launch answered, or a reload
-   *  re-announcing live sessions) — it became the active tab. `seq` makes
-   *  every appearance a distinct value for effects to key on. */
-  lastOpened: { agentId: number; seq: number } | null;
   /** Show an agent's terminal if it has one; no-op otherwise. The office's
    *  character click routes here: standalone has no editor panel to raise, so
    *  "focus the agent" means "open its tab", mirroring VS Code's terminalRef.show(). */
@@ -106,7 +102,6 @@ export function useTerminalDrawer({
   isHidden = NEVER_HIDDEN,
 }: TerminalDrawerInputs): TerminalDrawerController {
   const [activeAgentId, setActiveAgentId] = useState<number | null>(null);
-  const [lastOpened, setLastOpened] = useState<{ agentId: number; seq: number } | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   // The width the user asked for; what renders is that clamped to the
   // viewport, re-derived on every window resize so a window that narrows
@@ -133,24 +128,10 @@ export function useTerminalDrawer({
       ? activeAgentId
       : (terminalAgentIds.find((id) => !isHidden(id)) ?? null);
 
-  // Reveal a newly-opened terminal. Launching is async — the toolbar sends
-  // launchAgent and the server answers with terminalSessionOpened once the PTY
-  // is up — so "open the drawer on launch" is expressed as "open it when a
-  // terminal we hadn't seen appears". This also restores the drawer after a
-  // reload, when webviewReady re-announces the live sessions.
-  const knownIdsRef = useRef<number[]>([]);
-  useEffect(() => {
-    const added = terminalAgentIds.filter(
-      (id) => !knownIdsRef.current.includes(id) && !isHidden(id),
-    );
-    knownIdsRef.current = terminalAgentIds;
-    if (added.length === 0) return;
-    const newest = added[added.length - 1];
-    setActiveAgentId(newest);
-    setIsOpen(true);
-    setLastOpened((prev) => ({ agentId: newest, seq: (prev?.seq ?? 0) + 1 }));
-  }, [terminalAgentIds, isHidden]);
-
+  // A terminal that appears (an agent launched from here or by Jarvis, or a
+  // reload re-announcing live sessions) does NOT open the panel: it opens only
+  // when asked for (a click on the agent). A permission or a question at
+  // start is told the usual way (its card, «Te toca»), not by this panel.
   const reveal = useCallback(
     (agentId: number) => {
       if (!terminalAgentIds.includes(agentId)) return;
@@ -233,7 +214,6 @@ export function useTerminalDrawer({
   return {
     activeAgentId,
     shownAgentId,
-    lastOpened,
     isOpen,
     sizePx,
     reveal,
