@@ -152,7 +152,13 @@ async function download(url: string, dest: string, bytes?: number): Promise<void
  */
 export function pidFileName(home = os.homedir()): string {
   const owner = createHash('sha1')
-    .update(path.resolve(home).toLowerCase())
+    // Trailing separators and case never make another office (on any OS).
+    .update(
+      path
+        .resolve(home)
+        .replace(/[\\/]+$/, '')
+        .toLowerCase(),
+    )
     .digest('hex')
     .slice(0, 12);
   return `whisper-server.${owner}.pid`;
