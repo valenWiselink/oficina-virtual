@@ -30,3 +30,9 @@ export const officeEars: OfficeEars = (audio) => {
     transport.send({ type: 'jarvisHear', id, audio: pcm16Base64(audio) });
   });
 };
+
+/** The microphone was pressed: the office starts its whisper.cpp while you
+ *  talk (it is off until then, and goes off again after a while unused). */
+export function warmOfficeEars(): void {
+  transport.send({ type: 'jarvisEarsWarm' });
+}

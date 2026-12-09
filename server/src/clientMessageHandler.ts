@@ -678,6 +678,7 @@ export function handleClientMessage(
     case 'setJarvisVoice':
     case 'jarvisSay':
     case 'jarvisHear':
+    case 'jarvisEarsWarm':
       // Jarvis's voice and ears: its settings, its words as audio, and what
       // you said as text (voice/).
       handleVoiceMessage(msg, send, store);

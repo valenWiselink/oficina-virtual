@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { sendToAgent } from '../terminal/agentInput.js';
 import { listenOnce } from './jarvisEars.js';
 import { stopJarvis } from './jarvisVoice.js';
-import { officeEars } from './officeEars.js';
+import { officeEars, warmOfficeEars } from './officeEars.js';
 
 /** What you say reaches Jarvis marked as spoken (its role reads «[Voz]»). */
 export const VOICE_MARK = '[Voz]';
@@ -15,6 +15,7 @@ export const VOICE_MARK = '[Voz]';
  */
 export function talkToJarvis(jarvisId: number): void {
   stopJarvis();
+  warmOfficeEars();
   void listenOnce((text) => void sendToAgent(jarvisId, `${VOICE_MARK} ${text}`), officeEars);
 }
 

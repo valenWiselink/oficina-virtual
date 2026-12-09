@@ -142,6 +142,7 @@ export type ClientMessage =
   | SetJarvisVoice
   | JarvisSay
   | JarvisHear
+  | JarvisEarsWarm
   | SaveChatImage;
 
 export interface ProviderCapabilities {
@@ -1237,6 +1238,10 @@ export interface JarvisHear {
   type: 'jarvisHear';
   id: number;
   audio: string;
+}
+
+export interface JarvisEarsWarm {
+  type: 'jarvisEarsWarm';
 }
 
 export interface SaveChatImage {

@@ -7,6 +7,7 @@ import {
   gpuEars,
   hearingDir,
   hearingPrompt,
+  pidFileName,
   wav,
 } from '../src/voice/gpuEars.js';
 import { handleVoiceMessage } from '../src/voice/voiceMessages.js';
@@ -106,5 +107,48 @@ describe('when it is not there, the page writes it', () => {
     expect(await ask({ type: 'jarvisHear', id: 6, audio: long })).toMatchObject({ local: true });
     vi.unstubAllGlobals();
     gpuEars.status = 'off';
+  });
+});
+
+describe("a test office never touches the real one's whisper-server", () => {
+  it('keeps its pid in a file of its own, named after its home', () => {
+    const real = pidFileName('C:\\Users\\Sebas');
+    const test = pidFileName('F:\\proyectos\\oficina-virtual\\prueba-etapa2\\home-antes');
+    expect(real).toMatch(/^whisper-server\.[0-9a-f]{12}\.pid$/);
+    expect(test).not.toBe(real);
+    // The shared name 1.0.59 used is never this office's.
+    expect(real).not.toBe('whisper-server.pid');
+    expect(pidFileName('C:\\Users\\Sebas\\')).toBe(pidFileName('c:\\users\\sebas'));
+  });
+});
+
+describe('it runs only while you dictate', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('starts when the microphone is pressed', () => {
+    const prepare = vi.spyOn(GpuEars.prototype, 'prepare').mockResolvedValue();
+    const ears = new GpuEars();
+    ears.warm();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    ears.stop();
+  });
+
+  it('stops after ten minutes without dictation, and not before', () => {
+    vi.useFakeTimers();
+    vi.spyOn(GpuEars.prototype, 'prepare').mockResolvedValue();
+    const ears = new GpuEars();
+    const stop = vi.spyOn(ears, 'stop');
+    ears.warm();
+    ears.status = 'ready';
+    vi.advanceTimersByTime(9 * 60_000);
+    ears.warm(); // pressed again: the count starts over
+    vi.advanceTimersByTime(9 * 60_000);
+    expect(stop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2 * 60_000);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(ears.status).toBe('off');
   });
 });

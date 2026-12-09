@@ -227,6 +227,7 @@ components:
         - $ref: '#/components/schemas/SetJarvisVoice'
         - $ref: '#/components/schemas/JarvisSay'
         - $ref: '#/components/schemas/JarvisHear'
+        - $ref: '#/components/schemas/JarvisEarsWarm'
         - $ref: '#/components/schemas/SaveChatImage'
       discriminator: type
 
@@ -3080,6 +3081,18 @@ components:
           type: integer
         audio:
           type: string
+
+    JarvisEarsWarm:
+      description: |
+        The microphone was pressed: the office starts its whisper.cpp now, so
+        it is up for the first phrase (it stops by itself after a while
+        without dictation). Nothing answers it.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: jarvisEarsWarm
 
     SaveChatImage:
       description: |

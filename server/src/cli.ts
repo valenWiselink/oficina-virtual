@@ -609,9 +609,8 @@ async function main(): Promise<void> {
       })
       .then(() => jarvisKeeper?.start())
       .catch((err: unknown) => console.error(`[Pixel Agents] Jarvis keeper: ${String(err)}`));
-    // Jarvis's ears on the graphics card, warm if already installed (the
-    // first dictation installs them).
-    void gpuEars.prepare(false);
+    // Jarvis's ears on the graphics card start when the microphone is
+    // pressed (jarvisEarsWarm), not with the office: 300+ MB only while used.
 
     // Start scanning for external sessions (Claude running in user's terminal)
     const cwd = process.cwd();
