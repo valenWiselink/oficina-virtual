@@ -59,15 +59,13 @@ export function JarvisAsk({
   return (
     <section
       aria-label="Jarvis te pide"
-      className={`flex flex-col gap-6 rounded-lg border border-jarvis bg-bg px-10 py-8 ${
-        corner ? 'soft-panel shadow-soft' : 'mx-10 mb-6'
-      }`}
+      className="flex flex-col gap-6 rounded-xl bg-status-permission-bg shadow-soft px-12 py-8"
     >
       <div className="flex items-baseline gap-6">
-        <span className="text-2xs font-semibold tracking-[0.12em] text-jarvis shrink-0">
-          JARVIS TE PIDE
+        <span className="text-xs font-medium text-status-permission-text shrink-0">
+          Jarvis te pide
         </span>
-        {context && <span className="text-2xs text-text-muted truncate">{context}</span>}
+        {context && <span className="text-2xs text-text-2 truncate">{context}</span>}
       </div>
       <p
         className="m-0 text-sm leading-snug text-text line-clamp-3 whitespace-pre-line"
@@ -76,7 +74,7 @@ export function JarvisAsk({
         {line}
       </p>
       {command && (
-        <pre className="m-0 max-h-80 overflow-auto text-left text-2xs bg-bg-dark border border-border rounded-md px-8 py-6 whitespace-pre-wrap break-all">
+        <pre className="m-0 max-h-80 overflow-auto text-left text-2xs bg-bg border border-border rounded-md px-8 py-6 whitespace-pre-wrap break-all">
           {command.text}
         </pre>
       )}

@@ -121,6 +121,13 @@ export function OfficeScreen({
     : undefined;
 
   const panelOpen = !narrow || threadsOpen;
+  // «1 te toca» in Jarvis's bar: «Hilos» open on its «Te toca».
+  const [asksSignal, setAsksSignal] = useState(0);
+  const showAsks = useCallback(() => {
+    if (narrow) setThreadsOpen(true);
+    onTab('hilos');
+    setAsksSignal((n) => n + 1);
+  }, [narrow, onTab]);
   // A thread chosen on a phone: back to the chat (its own opens docked).
   const panelActions: AgentActions = narrow
     ? {
@@ -222,11 +229,12 @@ export function OfficeScreen({
             asked={asked}
             permissionsOnly
             bare
+            onShowAsks={showAsks}
             aboveBox={
               <>
                 <ResolutionsTray />
                 {narrow && groups.needs.length > 0 && (
-                  <ul className="m-0 mx-10 mb-6 p-0 list-none flex flex-col gap-6">
+                  <ul className="m-0 p-0 list-none flex flex-col gap-6">
                     {groups.needs.map((v) => (
                       <NeedCard key={v.id} view={v} actions={actions} />
                     ))}
@@ -254,6 +262,7 @@ export function OfficeScreen({
               meetings={sidebarDocked && meetingsMsg?.connected ? NO_MEETINGS : meetings}
               actions={panelActions}
               jarvis={link}
+              revealAsks={asksSignal}
             />
           </OpenThread.Provider>
         )}

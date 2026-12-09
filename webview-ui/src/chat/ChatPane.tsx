@@ -9,46 +9,53 @@ import {
 
 import type { ChatItem } from '../../../core/src/messages.js';
 import { Button } from '../components/ui/Button.js';
-import { useCalmMode } from '../effects/calmMode.js';
 import { seenAt } from '../identity/seenStore.js';
 import { playBonkSound } from '../notificationSound.js';
-import { ApproveButtons } from '../permissions/ApproveButtons.js';
 import { useWritableAgents } from '../terminal/agentInput.js';
 import { terminalShortcut } from '../terminal/terminalShortcuts.js';
 import type { AgentActions } from '../views/agentActions.js';
 import { agentColor } from '../views/agentColor.js';
-import { useAgentNamed } from '../views/agentsContext.js';
 import type { AgentView } from '../views/agentViews.js';
 import { offersQuickReplies } from '../views/cardRules.js';
 import { useChatFontSize, zoomChatFont } from './chatFont.js';
 import { type Attachment, saveImage } from './chatImages.js';
-import { authorOf, rowsOf } from './chatRows.js';
+import {
+  authorOf,
+  endsWithYours,
+  type LaidRow,
+  layoutRows,
+  rowsOf,
+  shownRows,
+} from './chatRows.js';
+import {
+  AgentLine,
+  AgentMessage,
+  AgentNow,
+  NewMark,
+  NoteBubble,
+  PendingBubble,
+  type Speaker,
+  ThreadLine,
+  ToolLines,
+  UserBubble,
+} from './ChatRowViews.js';
 import {
   addPending,
   dropPending,
-  type PendingMessage,
-  picturesOf,
   settleDelivery,
   useAgentChat,
   usePendingMessages,
 } from './chatStore.js';
-import { isLongAnswer, pendingNote, withChatHint, withoutChatHint } from './chatText.js';
+import { withChatHint } from './chatText.js';
 import { ChoiceReplies } from './ChoiceReplies.js';
 import { Composer, type SendResult } from './Composer.js';
-import { Markdown } from './Markdown.js';
-import { PathAgentContext } from './pathAgent.js';
-
-const hm = (at?: number) => {
-  if (at === undefined) return '';
-  const d = new Date(at);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
 
 /**
- * An agent's conversation as a chat: your messages on the right in a warm
- * bubble, its answers on the left formatted, its tools as small foldable
- * lines, what it is doing now at the bottom, and a box to write to it (sent
- * to its terminal exactly as if typed there).
+ * An agent's conversation as a chat, in a centred reading column (design
+ * «Lectura», 2026-12-09): its answers as plain text under its name, yours in
+ * a soft bubble on the right, what it did with agents as quiet lines, what it
+ * is doing now at the bottom, and a box to write to it (sent to its terminal
+ * exactly as if typed there).
  */
 export function ChatPane({
   view,
@@ -58,6 +65,8 @@ export function ChatPane({
   composerLeading,
   composerTop,
   focusSignal,
+  onlyMessages = false,
+  fontControl = true,
 }: {
   view: AgentView;
   actions: AgentActions;
@@ -71,6 +80,10 @@ export function ChatPane({
   composerTop?: ReactNode;
   /** Changes when something wants the box focused. */
   focusSignal?: number;
+  /** Only the messages: no lines of what it did with agents and tools. */
+  onlyMessages?: boolean;
+  /** Its own A− / A+ (off where the bar above brings one). */
+  fontControl?: boolean;
 }) {
   const { items, failed, retry } = useAgentChat(view.id);
   const sending = usePendingMessages(view.id);
@@ -87,7 +100,7 @@ export function ChatPane({
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && pinnedToEnd.current) el.scrollTop = el.scrollHeight;
-  }, [items, sending, view.statusText, fontPx]);
+  }, [items, sending, view.statusText, fontPx, onlyMessages]);
 
   // Ctrl + wheel sizes the chat's text (not the page's): a non-passive
   // listener, the only kind that may cancel the browser's own zoom.
@@ -130,12 +143,18 @@ export function ChatPane({
   };
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
 
-  const color = agentColor(view.palette, view.hueShift);
+  const speaker: Speaker = {
+    jarvis: view.supervision?.kind === 'all',
+    color: agentColor(view.palette, view.hueShift),
+  };
+  const rows = items ? shownRows(rowsOf(items, seen), onlyMessages) : [];
+  const laid = layoutRows(rows, sending.length > 0);
+  const yoursLast = endsWithYours(rows);
   return (
-    // -inset-4: cover the dark gap the terminal keeps around itself.
+    // -inset-4: cover the gap the terminal keeps around itself.
     <div
       ref={root}
-      className="absolute -inset-4 flex flex-col bg-bg-dark pointer-events-auto"
+      className="absolute -inset-4 flex flex-col bg-bg pointer-events-auto"
       style={{ fontSize: fontPx }}
       onKeyDown={(e) => {
         const shortcut = terminalShortcut(e);
@@ -166,83 +185,53 @@ export function ChatPane({
           </p>
         </div>
       )}
-      <FontControl fontPx={fontPx} />
+      {fontControl && <FontControl fontPx={fontPx} />}
+      {/* px-[2.8em]: room for the speaker's mark hung left of the column. */}
       <div
         ref={scroller}
-        className="flex-1 min-h-0 overflow-y-auto px-12 py-12 flex flex-col gap-10"
+        className="flex-1 min-h-0 overflow-y-auto px-[2.8em] py-[1.2em]"
         onScroll={(e) => {
           const el = e.currentTarget;
           pinnedToEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {items === null && !failed && (
-          <p className="m-auto text-xs text-text-muted">Cargando la conversación…</p>
-        )}
-        {failed && (
-          <div className="m-auto flex flex-col items-center gap-6 text-center max-w-[280px]">
-            <p className="m-0 text-xs text-text-muted">
-              No llegó la conversación. Si la oficina se actualizó hace poco, falta reiniciarla (el
-              servidor que corre todavía no sabe mandarla).
-            </p>
-            <div className="flex gap-4">
-              <Button size="sm" onClick={retry}>
-                Reintentar
-              </Button>
-              <Button size="sm" variant="ghost" onClick={onShowTerminal}>
-                Ver la terminal
-              </Button>
-            </div>
-          </div>
-        )}
-        {/* A fresh session may be waiting in the terminal (the first run
-            asks for a theme and a login there), which the chat cannot show. */}
-        {items?.length === 0 && (
-          <div className="m-auto flex flex-col items-center gap-8 max-w-260 text-center">
-            <p className="m-0 text-sm text-text">Todavía no hay mensajes.</p>
-            <p className="m-0 text-xs text-text-muted leading-relaxed">
-              Si recién arrancó, puede estar esperándote en la terminal: la primera vez Claude te
-              pide elegir unas opciones e iniciar sesión.
-            </p>
-            <Button size="sm" onClick={onShowTerminal}>
-              Ver la terminal
-            </Button>
-          </div>
-        )}
-        {items &&
-          rowsOf(items, seen).map((row) =>
-            row.kind === 'new' ? (
-              <NewMark key={row.key} />
-            ) : row.kind === 'thread' ? (
-              <ThreadLine key={row.key} nick={row.nick} at={row.at} actions={actions} />
-            ) : row.kind === 'tools' ? (
-              <ToolLines key={row.key} items={row.items} />
-            ) : row.item.role === 'user' ? (
-              <UserBubble key={row.item.id} item={row.item} />
-            ) : row.item.role === 'note' ? (
-              <NoteBubble key={row.item.id} item={row.item} />
-            ) : (
-              <AgentMessage
-                key={row.item.id}
-                item={row.item}
-                color={color}
-                agentId={view.id}
-                author={authorOf(view)}
-              />
-            ),
-          )}
-        {sending.map((p) => (
-          <PendingBubble
-            key={p.key}
-            message={p}
-            busy={busy}
-            onRetry={() => {
-              dropPending(view.id, p.key);
-              deliver(p.text, p.paths && { previews: p.images ?? [], paths: p.paths });
-            }}
-            onDiscard={() => dropPending(view.id, p.key)}
+        <div className="w-full max-w-[46em] min-h-full mx-auto flex flex-col">
+          <ChatState
+            items={items}
+            failed={failed}
+            onRetry={retry}
+            onShowTerminal={onShowTerminal}
           />
-        ))}
-        <AgentNow view={view} actions={actions} onShowTerminal={onShowTerminal} />
+          {laid.map((laidRow) => (
+            <ChatRow
+              key={laidRow.row.kind === 'msg' ? laidRow.row.item.id : laidRow.row.key}
+              laid={laidRow}
+              view={view}
+              actions={actions}
+              speaker={speaker}
+            />
+          ))}
+          {sending.map((p, i) => (
+            <PendingBubble
+              key={p.key}
+              message={p}
+              busy={busy}
+              last={i === sending.length - 1}
+              gap={i > 0 || yoursLast ? 'group' : laid.length ? 'turn' : 'none'}
+              onRetry={() => {
+                dropPending(view.id, p.key);
+                deliver(p.text, p.paths && { previews: p.images ?? [], paths: p.paths });
+              }}
+              onDiscard={() => dropPending(view.id, p.key)}
+            />
+          ))}
+          <AgentNow
+            view={view}
+            actions={actions}
+            speaker={speaker}
+            onShowTerminal={onShowTerminal}
+          />
+        </div>
       </div>
       <ChatChoices
         view={view}
@@ -264,6 +253,91 @@ export function ChatPane({
         focusSignal={focusSignal}
       />
     </div>
+  );
+}
+
+/** Loading, a conversation that did not come, or one with nothing yet. */
+function ChatState({
+  items,
+  failed,
+  onRetry,
+  onShowTerminal,
+}: {
+  items: ChatItem[] | null;
+  failed: boolean;
+  onRetry: () => void;
+  onShowTerminal: () => void;
+}) {
+  if (failed) {
+    return (
+      <div className="m-auto flex flex-col items-center gap-6 text-center max-w-[280px]">
+        <p className="m-0 text-xs text-text-muted">
+          No llegó la conversación. Si la oficina se actualizó hace poco, falta reiniciarla (el
+          servidor que corre todavía no sabe mandarla).
+        </p>
+        <div className="flex gap-4">
+          <Button size="sm" onClick={onRetry}>
+            Reintentar
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onShowTerminal}>
+            Ver la terminal
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  if (items === null) {
+    return <p className="m-auto text-xs text-text-muted">Cargando la conversación…</p>;
+  }
+  if (items.length > 0) return null;
+  // A fresh session may be waiting in the terminal (the first run asks for
+  // a theme and a login there), which the chat cannot show.
+  return (
+    <div className="m-auto flex flex-col items-center gap-8 max-w-260 text-center">
+      <p className="m-0 text-sm text-text">Todavía no hay mensajes.</p>
+      <p className="m-0 text-xs text-text-muted leading-relaxed">
+        Si recién arrancó, puede estar esperándote en la terminal: la primera vez Claude te pide
+        elegir unas opciones e iniciar sesión.
+      </p>
+      <Button size="sm" onClick={onShowTerminal}>
+        Ver la terminal
+      </Button>
+    </div>
+  );
+}
+
+/** One row of the conversation, drawn by its kind. */
+function ChatRow({
+  laid: { row, gap, meta },
+  view,
+  actions,
+  speaker,
+}: {
+  laid: LaidRow;
+  view: AgentView;
+  actions: AgentActions;
+  speaker: Speaker;
+}) {
+  switch (row.kind) {
+    case 'new':
+      return <NewMark gap={gap} />;
+    case 'thread':
+      return <ThreadLine nick={row.nick} at={row.at} actions={actions} gap={gap} />;
+    case 'agent':
+      return <AgentLine event={row} at={row.at} actions={actions} gap={gap} />;
+    case 'tools':
+      return <ToolLines items={row.items} gap={gap} />;
+  }
+  if (row.item.role === 'user') return <UserBubble item={row.item} meta={meta} gap={gap} />;
+  if (row.item.role === 'note') return <NoteBubble item={row.item} gap={gap} />;
+  return (
+    <AgentMessage
+      item={row.item}
+      speaker={speaker}
+      agentId={view.id}
+      author={authorOf(view)}
+      gap={gap}
+    />
   );
 }
 
@@ -303,269 +377,6 @@ function FontControl({ fontPx }: { fontPx: number }) {
   );
 }
 
-function UserBubble({ item }: { item: ChatItem }) {
-  const text = withoutChatHint(item.text);
-  return (
-    <div className="self-end max-w-[85%] flex flex-col items-end gap-2">
-      <SentImages previews={picturesOf(item.id)} count={item.images} />
-      {text && (
-        <div className="bg-active-bg text-text rounded-2xl rounded-br-sm px-[0.75em] py-[0.45em] whitespace-pre-wrap break-words leading-relaxed">
-          {text}
-        </div>
-      )}
-      <span className="text-2xs text-text-muted">
-        {item.voice ? 'Vos · por voz' : 'Vos'} · {hm(item.at)}
-      </span>
-    </div>
-  );
-}
-
-/** Something the office (or a supervisor) wrote into the conversation:
- *  neither you nor the agent, so it reads as a quiet note on the left. */
-function NoteBubble({ item }: { item: ChatItem }) {
-  const from = item.from === 'Oficina' || !item.from ? 'Aviso de la oficina' : `De ${item.from}`;
-  return (
-    <div className="self-start max-w-[85%] flex flex-col items-start gap-2">
-      <div className="bg-bg-dark text-text-2 border border-border rounded-xl px-[0.75em] py-[0.45em] whitespace-pre-wrap break-words leading-relaxed text-[0.92em]">
-        {item.text}
-      </div>
-      <span className="text-2xs text-text-muted">
-        {from} · {hm(item.at)}
-      </span>
-    </div>
-  );
-}
-
-/** How long a sent message may take to show before the chat says so. */
-const LATE_MS = 20_000;
-
-/** A message you sent that the conversation does not show yet: see-through
- *  while it goes out, whole (a fade, outside calm mode) with a ✓ beside
- *  "Vos" once it is in the agent's terminal. */
-function PendingBubble({
-  message,
-  busy,
-  onRetry,
-  onDiscard,
-}: {
-  message: PendingMessage;
-  busy: boolean;
-  onRetry: () => void;
-  onDiscard: () => void;
-}) {
-  // "Late" counts from when it is in the terminal and the agent is not busy
-  // (a busy one reads it when its turn ends): a long turn never makes it late.
-  const [late, setLate] = useState(false);
-  const waiting = message.delivery === 'sent' && !busy;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setLate(true), LATE_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
-  const calm = useCalmMode();
-  const failed = message.delivery === 'failed';
-  const note = pendingNote(message.delivery, busy, late);
-  return (
-    <div
-      className={`self-end max-w-[85%] flex flex-col items-end gap-2 ${
-        message.delivery === 'sending' ? 'opacity-75' : ''
-      } ${calm ? '' : 'transition-opacity duration-300'}`}
-    >
-      <SentImages previews={message.images} />
-      {message.text && (
-        <div className="bg-active-bg text-text rounded-2xl rounded-br-sm px-[0.75em] py-[0.45em] whitespace-pre-wrap break-words leading-relaxed">
-          {message.text}
-        </div>
-      )}
-      <span className={`text-2xs ${failed ? 'text-danger' : 'text-text-muted'}`} role="status">
-        Vos
-        {message.delivery === 'sent' && (
-          <span className="text-status-success" title="Le llegó a su terminal">
-            {' '}
-            ✓<span className="sr-only"> le llegó</span>
-          </span>
-        )}
-        {note && ` · ${note}`}
-      </span>
-      {failed && (
-        <div className="flex gap-4">
-          <Button size="sm" variant="accent" onClick={onRetry}>
-            Reintentar
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onDiscard}>
-            Descartar
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AgentMessage({
-  item,
-  color,
-  agentId,
-  author,
-}: {
-  item: ChatItem;
-  color: string;
-  agentId: number;
-  author: string;
-}) {
-  // A long answer folds to its start; "Ver todo" opens it.
-  const long = isLongAnswer(item.text);
-  const [open, setOpen] = useState(false);
-  const folded = long && !open;
-  return (
-    <div className="self-start max-w-[92%] min-w-0 flex flex-col gap-2">
-      <span className="text-2xs text-text-muted flex items-center gap-4">
-        <span className="w-6 h-6 rounded-full" style={{ background: color }} />
-        {author} · {hm(item.at)}
-      </span>
-      <div className="bg-bg text-text border border-border rounded-2xl rounded-tl-sm px-[0.8em] py-[0.6em] min-w-0">
-        <div className={folded ? 'relative max-h-[18em] overflow-hidden' : undefined}>
-          <PathAgentContext.Provider value={agentId}>
-            <Markdown text={item.text} />
-          </PathAgentContext.Provider>
-          {folded && (
-            <div className="absolute inset-x-0 bottom-0 h-[3em] bg-linear-to-t from-bg to-transparent pointer-events-none" />
-          )}
-        </div>
-        {long && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="mt-[0.4em] bg-transparent border-0 p-0 cursor-pointer text-[0.85em] text-accent-bright hover:underline"
-          >
-            {open ? 'Ver menos' : 'Ver todo'}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Where what came after you last looked starts. */
-function NewMark() {
-  return (
-    <div className="flex items-center gap-8 text-2xs text-accent-bright" role="separator">
-      <span className="flex-1 h-px bg-accent/40" />
-      Nuevo
-      <span className="flex-1 h-px bg-accent/40" />
-    </div>
-  );
-}
-
-/** An agent Jarvis opened: a thread line to its own chat. */
-function ThreadLine({ nick, at, actions }: { nick: string; at?: number; actions: AgentActions }) {
-  const agent = useAgentNamed(nick);
-  const color = agent ? agentColor(agent.palette, agent.hueShift) : undefined;
-  return (
-    <div className="self-start flex items-center gap-6 pl-4 text-xs text-text-2">
-      <span className="material-symbols-sharp text-sm text-text-muted" aria-hidden="true">
-        subdirectory_arrow_right
-      </span>
-      {color && <span className="w-6 h-6 rounded-full shrink-0" style={{ background: color }} />}
-      <span>
-        Abrió a <span className="font-medium text-text">{nick}</span>
-        {agent ? ` · ${agent.statusText}` : ''}
-      </span>
-      {agent && (
-        <button
-          type="button"
-          onClick={() => actions.onSelect(agent.id)}
-          className="bg-transparent border-0 p-0 cursor-pointer text-accent-bright hover:underline [font:inherit]"
-        >
-          Ver su chat
-        </button>
-      )}
-      <span className="text-2xs text-text-muted">{hm(at)}</span>
-    </div>
-  );
-}
-
-function ToolLines({ items }: { items: ChatItem[] }) {
-  const [open, setOpen] = useState(false);
-  const head = items
-    .slice(0, 2)
-    .map((i) => i.text)
-    .join(' · ');
-  return (
-    <div className="self-start max-w-[92%] pl-10">
-      <button
-        type="button"
-        className="bg-transparent border-0 p-0 cursor-pointer text-2xs text-text-muted text-left hover:text-text"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        {open ? '▾' : '▸'} {head}
-        {items.length > 2 && ` (+${items.length - 2})`}
-      </button>
-      {open && (
-        <ul className="m-0 mt-2 pl-12 list-none flex flex-col gap-1">
-          {items.map((i) => (
-            <li key={i.id} className="text-2xs text-text-muted">
-              {i.text}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** What the agent is doing right now, under the last message. */
-function AgentNow({
-  view,
-  actions,
-  onShowTerminal,
-}: {
-  view: AgentView;
-  actions: AgentActions;
-  onShowTerminal: () => void;
-}) {
-  if (view.permission && actions.onAllow && actions.onDeny) {
-    return (
-      <div className="self-stretch soft-panel border-status-permission p-8 flex flex-col gap-6">
-        <span className="text-xs font-semibold text-status-permission-text">
-          Necesita tu permiso
-        </span>
-        <ApproveButtons
-          permission={view.permission}
-          onAllow={actions.onAllow}
-          onDeny={actions.onDeny}
-        />
-      </div>
-    );
-  }
-  if (view.kind === 'needs' && view.blocking) {
-    return (
-      <div className="self-stretch soft-panel p-8 flex items-center justify-between gap-8">
-        <span className="text-xs text-status-permission-text font-semibold">
-          {view.asksInTerminal
-            ? 'Te pide permiso: se contesta en la terminal.'
-            : 'Te hizo una pregunta con opciones: se contesta en la terminal.'}
-        </span>
-        <Button size="sm" variant="accent" onClick={onShowTerminal}>
-          Ir a la terminal
-        </Button>
-      </div>
-    );
-  }
-  const busy =
-    view.kind === 'work' ||
-    view.kind === 'think' ||
-    view.kind === 'meet' ||
-    view.kind === 'research';
-  if (!busy) return null;
-  return (
-    <div className="self-start text-2xs text-text-muted flex items-center gap-6 pl-10">
-      <span className="soft-pulse">●</span>
-      {view.statusText}
-    </div>
-  );
-}
-
 /** The options its last answer offers, right above the box: one tap answers
  *  ("Andá con la 2."), and a "te toca" counts as done only if it went out. */
 function ChatChoices({
@@ -589,33 +400,5 @@ function ChatChoices({
         }}
       />
     </div>
-  );
-}
-
-/** The images that went with a message: their previews when they were sent
- *  from this page, else how many (the transcript only counts them). */
-function SentImages({ previews, count }: { previews?: readonly string[]; count?: number }) {
-  if (previews?.length) {
-    return (
-      <div className="flex flex-wrap justify-end gap-4">
-        {previews.map((src) => (
-          <img
-            key={src}
-            src={src}
-            alt="Imagen que mandaste"
-            className="block max-w-160 max-h-120 object-cover rounded-xl border border-border"
-          />
-        ))}
-      </div>
-    );
-  }
-  if (!count) return null;
-  return (
-    <span className="inline-flex items-center gap-4 text-2xs text-text-2 bg-bg border border-border rounded-full px-8 py-2">
-      <span className="material-symbols-sharp text-sm" aria-hidden="true">
-        image
-      </span>
-      {count === 1 ? '1 imagen' : `${count} imágenes`}
-    </span>
   );
 }

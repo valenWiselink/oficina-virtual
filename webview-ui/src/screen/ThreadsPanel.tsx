@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
 import type { Meeting } from '../../../core/src/messages.js';
 import { useArtifacts } from '../artifacts/artifactsStore.js';
+import { isCalm } from '../effects/calmMode.js';
 import type { JarvisLink } from '../now/AskActions.js';
 import type { NowModel } from '../now/useNowQueue.js';
 import { nextMeeting } from '../nucleo/nucleoRules.js';
@@ -83,7 +84,7 @@ function Threads({
           </ul>
         )}
         {toca.length > 0 && (
-          <ul className="m-0 p-0 list-none">
+          <ul className="m-0 p-0 list-none" data-te-toca="">
             {toca.map((ask) => (
               <TocaRow key={ask.id} ask={ask} model={model} jarvis={jarvis} />
             ))}
@@ -146,6 +147,36 @@ function Threads({
 }
 
 /**
+ * «1 te toca» in Jarvis's bar (2026-12-09): each new `signal` scrolls «Hilos»
+ * to its «Te toca» and puts the focus on the first, once the tab shows.
+ */
+function useRevealAsks(
+  body: RefObject<HTMLDivElement | null>,
+  signal: number | undefined,
+  shown: boolean,
+) {
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!signal || signal === handled.current || !shown) return;
+    handled.current = signal;
+    const list =
+      body.current?.querySelector<HTMLElement>('[data-te-toca]') ??
+      body.current?.querySelector<HTMLElement>('[data-tour="te-necesita"]');
+    if (!list) return;
+    // Only the panel scrolls: scrollIntoView also moved the office's own box
+    // (it hangs 4 px past its frame) and cut the header.
+    const box = body.current;
+    box?.scrollTo?.({
+      top: box.scrollTop + list.getBoundingClientRect().top - box.getBoundingClientRect().top,
+      behavior: isCalm() ? 'auto' : 'smooth',
+    });
+    const first = list.querySelector<HTMLElement>(':scope > li') ?? list;
+    first.tabIndex = -1;
+    first.focus({ preventScroll: true });
+  }, [body, signal, shown]);
+}
+
+/**
  * The right side of the office (stage 4 of the redesign, 2026-12-08): the
  * threads by state, with Historial and Artifacts as tabs beside them.
  */
@@ -156,6 +187,7 @@ export function ThreadsPanel({
   artifacts,
   className = '',
   onClose,
+  revealAsks,
   ...threads
 }: {
   tab: PanelTab;
@@ -173,7 +205,11 @@ export function ThreadsPanel({
   meetings: readonly Meeting[];
   actions: AgentActions;
   jarvis?: JarvisLink;
+  /** Changes when «Te toca» should come into view (Jarvis's «1 te toca»). */
+  revealAsks?: number;
 }) {
+  const body = useRef<HTMLDivElement>(null);
+  useRevealAsks(body, revealAsks, tab === 'hilos');
   const hasArtifacts = useArtifacts() !== null;
   const tabs = TABS.filter((t) => t.id !== 'artifacts' || hasArtifacts);
   return (
@@ -210,7 +246,11 @@ export function ThreadsPanel({
         )}
       </div>
       {tab === 'hilos' && (
-        <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto px-6 pb-14 thin-scrollbar">
+        <div
+          ref={body}
+          role="tabpanel"
+          className="flex-1 min-h-0 overflow-y-auto px-6 pb-14 thin-scrollbar"
+        >
           <Threads {...threads} />
         </div>
       )}
