@@ -7,14 +7,14 @@
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
-    "allure-vitest": "^3.15.0",
+    "allure-vitest": "^3.16.0",
     "vitest": "^4.1.10",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/static": "^10.1.2",
-    "@fastify/websocket": "^11.3.7",
+    "@fastify/websocket": "^11.3.8",
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^5.5.0",
     "fastify": "^5.12.8"
