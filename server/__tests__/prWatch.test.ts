@@ -36,6 +36,12 @@ describe('parseGhView / classifyGhError', () => {
     expect(parseGhView('nope').ok).toBe(false);
   });
 
+  it('marks an open draft, never a merged one', () => {
+    expect(parseGhView('{"state":"OPEN","isDraft":true}')).toMatchObject({ draft: true });
+    expect(parseGhView('{"state":"OPEN","isDraft":false}')).not.toHaveProperty('draft', true);
+    expect(parseGhView('{"state":"MERGED","isDraft":true}')).not.toHaveProperty('draft', true);
+  });
+
   it('treats a missing or logged-out gh as fatal, the rest per URL', () => {
     expect(classifyGhError('ENOENT', '')).toMatchObject({ fatal: true });
     expect(

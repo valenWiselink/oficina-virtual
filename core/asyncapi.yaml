@@ -2039,6 +2039,9 @@ components:
         mergedAt:
           type: string
           description: ISO time of the merge, when merged.
+        draft:
+          type: boolean
+          description: An open PR still marked as a draft.
 
     PrStatusChanged:
       description: |
@@ -2058,6 +2061,8 @@ components:
           type: string
         mergedAt:
           type: string
+        draft:
+          type: boolean
 
     PrStatuses:
       description: |

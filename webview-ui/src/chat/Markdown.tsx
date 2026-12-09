@@ -6,11 +6,13 @@ import { isRelativePath } from '../terminal/pathLinks.js';
 import { transport } from '../transport/index.js';
 import { type ListItem, type MdBlock, parseMarkdown } from './markdownBlocks.js';
 import { PathAgentContext } from './pathAgent.js';
+import { PrChip } from './PrChip.js';
+import { prRef } from './prRef.js';
 
 /**
  * An agent's answer, formatted: paragraphs, headings, quotes, nested lists,
- * code with a copy button, tables that scroll on their own and the "Te toca:"
- * line as a notice — built as React elements (never as HTML), so nothing in
+ * code with a copy button, tables that scroll on their own, PR links as
+ * chips by state and the "Te toca:" line as a plain paragraph — built as React elements (never as HTML), so nothing in
  * an answer can inject markup into the office. Sizes are relative (em), so
  * the chat's own font size scales all of it.
  */
@@ -66,9 +68,8 @@ function Block({ block }: { block: MdBlock }): ReactNode {
       return <Table header={block.header} rows={block.rows} />;
     case 'yourTurn':
       return (
-        <div className="rounded-lg border border-status-permission bg-status-permission-bg text-status-permission-text px-[0.7em] py-[0.45em]">
-          <strong>Te toca:</strong> {inline(block.text)}
-        </div>
+        // Plain text at 500, no box (2026-12-08): it reads as part of the answer.
+        <p className="m-0 break-words font-medium text-text">Te toca: {inline(block.text)}</p>
       );
     case 'rule':
       return <hr className="m-0 border-0 border-t border-solid border-border" />;
@@ -165,9 +166,10 @@ function Table({ header, rows }: { header: string[]; rows: string[][] }) {
   );
 }
 
-/** Code, bold, links and Windows drive paths (C:\…), which become clickable. */
+/** Code, bold, links and Windows drive paths (C:\…), which become clickable.
+ *  A bare link never takes the punctuation that ends its sentence. */
 const INLINE =
-  /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\((?:https?:\/\/|[A-Za-z]:[\\/])[^)\s]+\)|https?:\/\/[^\s)>]+|(?<![\w:/\\])[A-Za-z]:[\\/][^\s"'`<>|*?]*[^\s"'`<>|*?.,;:!)\]}»])/g;
+  /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\((?:https?:\/\/|[A-Za-z]:[\\/])[^)\s]+\)|https?:\/\/[^\s)>]*[^\s)>.,;:!?»]|(?<![\w:/\\])[A-Za-z]:[\\/][^\s"'`<>|*?]*[^\s"'`<>|*?.,;:!)\]}»])/g;
 
 /** A whole Windows drive path (what a click can show in the Explorer). */
 const WINDOWS_PATH = /^[A-Za-z]:[\\/][^"<>|*?]*$/;
@@ -213,6 +215,7 @@ function inline(text: string): ReactNode[] {
     if (piece.startsWith('**')) return <strong key={i}>{piece.slice(2, -2)}</strong>;
     const link = piece.match(/^\[([^\]]+)\]\((.+)\)$/);
     const href = link ? link[2] : piece;
+    if (prRef(href)) return <PrChip key={i} href={href} label={link?.[1]} />;
     if (WINDOWS_PATH.test(href)) {
       return (
         <PathLink key={i} path={href}>

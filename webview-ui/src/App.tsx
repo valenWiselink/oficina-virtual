@@ -49,6 +49,7 @@ import { setSidePanel, useSidePanel } from './sideDock/sidePanelStore.js';
 import { transport } from './transport/index.js';
 import { UpdateCorner } from './updates/UpdateCorner.js';
 import type { AgentActions } from './views/agentActions.js';
+import { AgentsContext } from './views/agentsContext.js';
 import type { AgentKind } from './views/agentViews.js';
 import { useReadMarks } from './views/unread.js';
 import { useAgentViews } from './views/useAgentViews.js';
@@ -419,154 +420,156 @@ function App() {
   );
 
   return (
-    // The office flexes beside the terminal panel, docked on the chosen edge.
-    <div
-      className="w-full h-full relative overflow-hidden flex flex-col"
-      // The hour's backdrop behind everything, so the card bar and the
-      // terminal panel sit on the same paper as Núcleo.
-      style={{ background: `var(${dayTint})` }}
-    >
-      <div className={`flex-1 min-h-0 flex ${DOCK_DIRECTION[terminalDock]}`}>
-        {officeRegion}
-        {/* A terminal (the server has a working PTY, tokened page): the panel
+    <AgentsContext.Provider value={agentViews}>
+      {/* The office flexes beside the terminal panel, docked on the chosen edge. */}
+      <div
+        className="w-full h-full relative overflow-hidden flex flex-col"
+        // The hour's backdrop behind everything, so the card bar and the
+        // terminal panel sit on the same paper as Núcleo.
+        style={{ background: `var(${dayTint})` }}
+      >
+        <div className={`flex-1 min-h-0 flex ${DOCK_DIRECTION[terminalDock]}`}>
+          {officeRegion}
+          {/* A terminal (the server has a working PTY, tokened page): the panel
             with its tabs. Otherwise (watch-only) the card bar stands alone. */}
-        {terminalAvailable ? (
-          <TerminalDrawer
-            agentIds={terminalAgentIds}
-            onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
-            tabIds={drawerTabIds}
-            shownAgentId={terminalDrawer.shownAgentId}
-            onSelectAgent={selectTab}
-            onCloseAgent={handleCloseAgent}
-            isOpen={terminalDrawer.isOpen}
-            onClosePanel={terminalDrawer.close}
-            dock={terminalDock}
-            style={drawerPull(stripOver)}
-            sizePx={terminalDrawer.sizePx}
-            onResizeStart={terminalDrawer.onResizeStart}
-            statusFor={terminalDrawer.statusFor}
-            onStatusChange={terminalDrawer.onStatusChange}
-            viewFor={(id) => agentViews.find((v) => v.id === id)}
-            actions={agentActions}
-            pinnedId={terminalDrawer.pinnedId}
-            onTogglePin={terminalDrawer.togglePin}
-          />
-        ) : (
-          <AgentCardBar
-            agentIds={agents}
-            onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
-            focusedAgentId={focusedAgentId}
-            labelFor={(id) => agentViews.find((v) => v.id === id)?.name}
-            statusFor={terminalDrawer.statusFor}
-            onSelect={handleCardSelect}
-            onClose={handleCloseAgent}
-          />
+          {terminalAvailable ? (
+            <TerminalDrawer
+              agentIds={terminalAgentIds}
+              onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
+              tabIds={drawerTabIds}
+              shownAgentId={terminalDrawer.shownAgentId}
+              onSelectAgent={selectTab}
+              onCloseAgent={handleCloseAgent}
+              isOpen={terminalDrawer.isOpen}
+              onClosePanel={terminalDrawer.close}
+              dock={terminalDock}
+              style={drawerPull(stripOver)}
+              sizePx={terminalDrawer.sizePx}
+              onResizeStart={terminalDrawer.onResizeStart}
+              statusFor={terminalDrawer.statusFor}
+              onStatusChange={terminalDrawer.onStatusChange}
+              viewFor={(id) => agentViews.find((v) => v.id === id)}
+              actions={agentActions}
+              pinnedId={terminalDrawer.pinnedId}
+              onTogglePin={terminalDrawer.togglePin}
+            />
+          ) : (
+            <AgentCardBar
+              agentIds={agents}
+              onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
+              focusedAgentId={focusedAgentId}
+              labelFor={(id) => agentViews.find((v) => v.id === id)?.name}
+              statusFor={terminalDrawer.statusFor}
+              onSelect={handleCardSelect}
+              onClose={handleCloseAgent}
+            />
+          )}
+        </div>
+
+        {launchDialog}
+        {handOffDialog}
+        {adoptDialog}
+        {editDialog}
+        <LaunchFailedNotice />
+        {!officeReadOnly && (
+          <>
+            <CommandPalette
+              open={isPaletteOpen}
+              onClose={() => setIsPaletteOpen(false)}
+              views={officeViews}
+              onOpenAgent={openAgent}
+              onNewAgent={() => setLaunchSignal((n) => n + 1)}
+              onOpenHistory={() => openHistory('dia')}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onBroadcast={() => setIsBroadcastOpen(true)}
+              onToggleFocus={() => (isFocused() ? endFocus() : startFocus())}
+              onOpenPrs={() => openHistory('prs')}
+            />
+            <BroadcastDialog
+              open={isBroadcastOpen}
+              onClose={() => setIsBroadcastOpen(false)}
+              views={officeViews}
+            />
+          </>
         )}
-      </div>
+        <CloseAgentConfirm
+          agentLabel={closingAgentId === null ? null : agentLabel(getRegistry(), closingAgentId)}
+          onConfirm={confirmCloseAgent}
+          onCancel={() => setClosingAgentId(null)}
+        />
 
-      {launchDialog}
-      {handOffDialog}
-      {adoptDialog}
-      {editDialog}
-      <LaunchFailedNotice />
-      {!officeReadOnly && (
-        <>
-          <CommandPalette
-            open={isPaletteOpen}
-            onClose={() => setIsPaletteOpen(false)}
-            views={officeViews}
-            onOpenAgent={openAgent}
-            onNewAgent={() => setLaunchSignal((n) => n + 1)}
-            onOpenHistory={() => openHistory('dia')}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onBroadcast={() => setIsBroadcastOpen(true)}
-            onToggleFocus={() => (isFocused() ? endFocus() : startFocus())}
-            onOpenPrs={() => openHistory('prs')}
-          />
-          <BroadcastDialog
-            open={isBroadcastOpen}
-            onClose={() => setIsBroadcastOpen(false)}
-            views={officeViews}
-          />
-        </>
-      )}
-      <CloseAgentConfirm
-        agentLabel={closingAgentId === null ? null : agentLabel(getRegistry(), closingAgentId)}
-        onConfirm={confirmCloseAgent}
-        onCancel={() => setClosingAgentId(null)}
-      />
-
-      {/* Rendered at the composition root, not inside a launch surface: the
+        {/* Rendered at the composition root, not inside a launch surface: the
           drawer that opens it lives in BottomToolbar on desktop and
           MobileAgentBar on mobile, and both close as soon as it appears. */}
-      <DirectoryModal
-        isOpen={directoryEditor.modal.open}
-        editing={directoryEditor.modal.editing}
-        error={directoryEditor.error}
-        suggestions={directorySuggestions}
-        onSubmit={directoryEditor.submit}
-        onDelete={directoryEditor.remove}
-        onClose={directoryEditor.close}
-      />
+        <DirectoryModal
+          isOpen={directoryEditor.modal.open}
+          editing={directoryEditor.modal.editing}
+          error={directoryEditor.error}
+          suggestions={directorySuggestions}
+          onSubmit={directoryEditor.submit}
+          onDelete={directoryEditor.remove}
+          onClose={directoryEditor.close}
+        />
 
-      {onboarding.element}
-      {isShuttingDown && <ShutdownScreen />}
+        {onboarding.element}
+        {isShuttingDown && <ShutdownScreen />}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        terminalDock={terminalAvailable ? terminalDock : undefined}
-        onTerminalDockChange={setTerminalDock}
-        onShutdown={
-          terminalAvailable
-            ? () => {
-                transport.send({ type: 'shutdownOffice' });
-                setIsSettingsOpen(false);
-                setIsShuttingDown(true);
-              }
-            : undefined
-        }
-        onShowGuide={() => {
-          setIsSettingsOpen(false);
-          onboarding.showTour();
-        }}
-        watchAllSessions={watchAllSessions}
-        onToggleWatchAllSessions={() => {
-          const newVal = !watchAllSessions;
-          setWatchAllSessions(newVal);
-          transport.send({ type: 'setWatchAllSessions', enabled: newVal });
-        }}
-        hooksInstalled={claudeHooksInstalled}
-        onToggleHooksEnabled={() => {
-          // Toggle the DISPLAYED state (actual install), not the preference: when the two disagree — preference on,
-          // nothing installed while consent is pending — toggling the preference would turn hooks OFF for a user
-          // asking for ON. No optimistic local update either; both backends answer with the truthful hooksStatus this
-          // checkbox renders, so it lands correct instead of flickering when an install fails. The providerId is
-          // ECHOED from that row (never originated here), so nothing sends until the row has arrived.
-          const [rowProviderId] =
-            Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
-          if (rowProviderId !== undefined) {
-            transport.send({
-              type: 'setHooksEnabled',
-              providerId: rowProviderId,
-              enabled: !claudeHooksInstalled,
-            });
+        <SettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          terminalDock={terminalAvailable ? terminalDock : undefined}
+          onTerminalDockChange={setTerminalDock}
+          onShutdown={
+            terminalAvailable
+              ? () => {
+                  transport.send({ type: 'shutdownOffice' });
+                  setIsSettingsOpen(false);
+                  setIsShuttingDown(true);
+                }
+              : undefined
           }
-        }}
-        bypassPermissions={bypassPermissions}
-        onToggleBypassPermissions={() => {
-          const newVal = !bypassPermissions;
-          setBypassPermissions(newVal);
-          transport.send({ type: 'setBypassPermissions', enabled: newVal });
-        }}
-        showHostDirectories={showHostDirectories}
-        onToggleShowHostDirectories={() => {
-          const newVal = !showHostDirectories;
-          setShowHostDirectories(newVal);
-          transport.send({ type: 'setShowHostDirectories', enabled: newVal });
-        }}
-      />
-    </div>
+          onShowGuide={() => {
+            setIsSettingsOpen(false);
+            onboarding.showTour();
+          }}
+          watchAllSessions={watchAllSessions}
+          onToggleWatchAllSessions={() => {
+            const newVal = !watchAllSessions;
+            setWatchAllSessions(newVal);
+            transport.send({ type: 'setWatchAllSessions', enabled: newVal });
+          }}
+          hooksInstalled={claudeHooksInstalled}
+          onToggleHooksEnabled={() => {
+            // Toggle the DISPLAYED state (actual install), not the preference: when the two disagree — preference on,
+            // nothing installed while consent is pending — toggling the preference would turn hooks OFF for a user
+            // asking for ON. No optimistic local update either; both backends answer with the truthful hooksStatus this
+            // checkbox renders, so it lands correct instead of flickering when an install fails. The providerId is
+            // ECHOED from that row (never originated here), so nothing sends until the row has arrived.
+            const [rowProviderId] =
+              Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
+            if (rowProviderId !== undefined) {
+              transport.send({
+                type: 'setHooksEnabled',
+                providerId: rowProviderId,
+                enabled: !claudeHooksInstalled,
+              });
+            }
+          }}
+          bypassPermissions={bypassPermissions}
+          onToggleBypassPermissions={() => {
+            const newVal = !bypassPermissions;
+            setBypassPermissions(newVal);
+            transport.send({ type: 'setBypassPermissions', enabled: newVal });
+          }}
+          showHostDirectories={showHostDirectories}
+          onToggleShowHostDirectories={() => {
+            const newVal = !showHostDirectories;
+            setShowHostDirectories(newVal);
+            transport.send({ type: 'setShowHostDirectories', enabled: newVal });
+          }}
+        />
+      </div>
+    </AgentsContext.Provider>
   );
 }
 

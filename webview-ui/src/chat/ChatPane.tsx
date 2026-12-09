@@ -10,16 +10,19 @@ import {
 import type { ChatItem } from '../../../core/src/messages.js';
 import { Button } from '../components/ui/Button.js';
 import { useCalmMode } from '../effects/calmMode.js';
+import { seenAt } from '../identity/seenStore.js';
 import { playBonkSound } from '../notificationSound.js';
 import { ApproveButtons } from '../permissions/ApproveButtons.js';
 import { useWritableAgents } from '../terminal/agentInput.js';
 import { terminalShortcut } from '../terminal/terminalShortcuts.js';
 import type { AgentActions } from '../views/agentActions.js';
 import { agentColor } from '../views/agentColor.js';
+import { useAgentNamed } from '../views/agentsContext.js';
 import type { AgentView } from '../views/agentViews.js';
 import { offersQuickReplies } from '../views/cardRules.js';
 import { useChatFontSize, zoomChatFont } from './chatFont.js';
 import { type Attachment, saveImage } from './chatImages.js';
+import { authorOf, rowsOf } from './chatRows.js';
 import {
   addPending,
   dropPending,
@@ -34,20 +37,6 @@ import { ChoiceReplies } from './ChoiceReplies.js';
 import { Composer, type SendResult } from './Composer.js';
 import { Markdown } from './Markdown.js';
 import { PathAgentContext } from './pathAgent.js';
-
-/** A run of tool notes collapses into one line. */
-type Row = { kind: 'msg'; item: ChatItem } | { kind: 'tools'; key: string; items: ChatItem[] };
-
-function rowsOf(items: ChatItem[]): Row[] {
-  const rows: Row[] = [];
-  for (const item of items) {
-    const last = rows[rows.length - 1];
-    if (item.role === 'tool' && last?.kind === 'tools') last.items.push(item);
-    else if (item.role === 'tool') rows.push({ kind: 'tools', key: item.id, items: [item] });
-    else rows.push({ kind: 'msg', item });
-  }
-  return rows;
-}
 
 const hm = (at?: number) => {
   if (at === undefined) return '';
@@ -92,6 +81,8 @@ export function ChatPane({
   // Images dragged over the chat: it says where to drop them.
   const [dragging, setDragging] = useState(false);
   const [dropped, setDropped] = useState<File[]>();
+  // When you last looked, as the chat opened: «Nuevo» marks what came after.
+  const [seen] = useState(() => seenAt(view.key));
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -218,8 +209,12 @@ export function ChatPane({
           </div>
         )}
         {items &&
-          rowsOf(items).map((row) =>
-            row.kind === 'tools' ? (
+          rowsOf(items, seen).map((row) =>
+            row.kind === 'new' ? (
+              <NewMark key={row.key} />
+            ) : row.kind === 'thread' ? (
+              <ThreadLine key={row.key} nick={row.nick} at={row.at} actions={actions} />
+            ) : row.kind === 'tools' ? (
               <ToolLines key={row.key} items={row.items} />
             ) : row.item.role === 'user' ? (
               <UserBubble key={row.item.id} item={row.item} />
@@ -231,8 +226,7 @@ export function ChatPane({
                 item={row.item}
                 color={color}
                 agentId={view.id}
-                // Jarvis answers as itself; the rest are Claude.
-                author={view.supervision?.kind === 'all' ? view.name : 'Claude'}
+                author={authorOf(view)}
               />
             ),
           )}
@@ -447,6 +441,45 @@ function AgentMessage({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Where what came after you last looked starts. */
+function NewMark() {
+  return (
+    <div className="flex items-center gap-8 text-2xs text-accent-bright" role="separator">
+      <span className="flex-1 h-px bg-accent/40" />
+      Nuevo
+      <span className="flex-1 h-px bg-accent/40" />
+    </div>
+  );
+}
+
+/** An agent Jarvis opened: a thread line to its own chat. */
+function ThreadLine({ nick, at, actions }: { nick: string; at?: number; actions: AgentActions }) {
+  const agent = useAgentNamed(nick);
+  const color = agent ? agentColor(agent.palette, agent.hueShift) : undefined;
+  return (
+    <div className="self-start flex items-center gap-6 pl-4 text-xs text-text-2">
+      <span className="material-symbols-sharp text-sm text-text-muted" aria-hidden="true">
+        subdirectory_arrow_right
+      </span>
+      {color && <span className="w-6 h-6 rounded-full shrink-0" style={{ background: color }} />}
+      <span>
+        Abrió a <span className="font-medium text-text">{nick}</span>
+        {agent ? ` · ${agent.statusText}` : ''}
+      </span>
+      {agent && (
+        <button
+          type="button"
+          onClick={() => actions.onSelect(agent.id)}
+          className="bg-transparent border-0 p-0 cursor-pointer text-accent-bright hover:underline [font:inherit]"
+        >
+          Ver su chat
+        </button>
+      )}
+      <span className="text-2xs text-text-muted">{hm(at)}</span>
     </div>
   );
 }

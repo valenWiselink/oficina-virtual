@@ -7,6 +7,7 @@ import { cleanEffort, cleanModel, editAgent, setAgentRun, setSupervision } from 
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { saveChatImage } from './chatImages.js';
+import { notePrUrls } from './chatPrUrls.js';
 import { claudeStatus, claudeTheme } from './claudeCheck.js';
 import { getHooksConsent, getHooksEnabled, setHooksEnabled } from './configPersistence.js';
 import { HUE_SHIFT_MAX_DEG, PALETTE_COUNT, TERMINAL_REQUIRES_TOKEN_REASON } from './constants.js';
@@ -351,7 +352,9 @@ export function handleClientMessage(
       // to this office only (new lines follow as agentChatAppend).
       const agent = store.get(Number(msg.id));
       if (agent?.jsonlFile) {
-        send({ type: 'agentChat', id: Number(msg.id), items: readChat(agent.jsonlFile) });
+        const items = readChat(agent.jsonlFile);
+        notePrUrls(items);
+        send({ type: 'agentChat', id: Number(msg.id), items });
       }
       break;
     }

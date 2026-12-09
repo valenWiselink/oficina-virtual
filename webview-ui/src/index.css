@@ -54,6 +54,7 @@
   /* Jarvis: no avatar, one colour of its own (the films' HUD blue) */
   --color-jarvis: #2f6a8f;
   --color-status-success: #3b9257;
+  --color-pr-merged: #8250df;
   --color-status-error: var(--color-danger);
 
   /* Shadow */
@@ -102,6 +103,7 @@
   --color-status-active: #7fa9c6;
   --color-jarvis: #86b7d6;
   --color-status-success: #5cb87a;
+  --color-pr-merged: #a98bf0;
 
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
   --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.35) 100%);
@@ -444,5 +446,30 @@
 @media (prefers-reduced-motion: reduce) {
   .jarvis-turn {
     animation: none;
+  }
+}
+
+/* A PR in a chat answer (chat/PrChip.tsx): a soft tint of its state's colour,
+   the text in the normal ink (AA in both themes), the icon in the colour. */
+@layer components {
+  .pr-chip {
+    --pr: var(--color-text-muted);
+    background: color-mix(in srgb, var(--pr) 14%, transparent);
+    color: var(--color-text);
+  }
+  .pr-chip:hover {
+    background: color-mix(in srgb, var(--pr) 24%, transparent);
+  }
+  .pr-chip[data-pr='open'] {
+    --pr: var(--color-status-success);
+  }
+  .pr-chip[data-pr='merged'] {
+    --pr: var(--color-pr-merged);
+  }
+  .pr-chip[data-pr='closed'] {
+    --pr: var(--color-danger);
+  }
+  .pr-chip-icon {
+    color: var(--pr);
   }
 }
