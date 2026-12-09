@@ -1,20 +1,20 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 
 import type { PermissionPending } from '../../../core/src/messages.js';
+import type { AgentRegistry } from '../agents/agentRegistry.js';
+import type { ToolActivity } from '../agents/agentRegistry.js';
 import type { SubagentCharacter } from '../hooks/useExtensionMessages.js';
 import { getIdentity } from '../identity/identityStore.js';
 import { isResearching, registerSubagentKey } from '../identity/researchStore.js';
 import { hasTurnInProgress } from '../identity/turnStore.js';
 import { isYourTurnDone } from '../identity/yourTurnStore.js';
-import type { OfficeState } from '../office/engine/officeState.js';
-import type { ToolActivity } from '../office/types.js';
 import { isAskingPermission, permissionSince } from '../permissions/permissionSinceStore.js';
 import { type AgentView, buildAgentViews } from './agentViews.js';
 import { reuseUnchanged } from './viewsReuse.js';
 import { subscribeViews, viewsVersion } from './viewsSignal.js';
 
 interface UseAgentViewsInputs {
-  getOfficeState: () => OfficeState;
+  getRegistry: () => AgentRegistry;
   agents: number[];
   agentTools: Record<number, ToolActivity[]>;
   subagentCharacters: SubagentCharacter[];
@@ -34,7 +34,7 @@ export function useAgentViews(input: UseAgentViewsInputs): AgentView[] {
   const version = useSyncExternalStore(subscribeViews, viewsVersion);
   const previous = useRef<AgentView[]>([]);
   const {
-    getOfficeState,
+    getRegistry,
     agents,
     agentTools,
     subagentCharacters,
@@ -46,7 +46,7 @@ export function useAgentViews(input: UseAgentViewsInputs): AgentView[] {
 
   return useMemo(() => {
     for (const s of subagentCharacters) registerSubagentKey(s.parentAgentId, s.parentToolId, s.id);
-    const os = getOfficeState();
+    const os = getRegistry();
     const next = buildAgentViews({
       agentIds: agents,
       characters: os.characters,
@@ -69,7 +69,7 @@ export function useAgentViews(input: UseAgentViewsInputs): AgentView[] {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     version,
-    getOfficeState,
+    getRegistry,
     agents,
     agentTools,
     subagentCharacters,

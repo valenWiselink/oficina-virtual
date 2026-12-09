@@ -3,8 +3,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Meeting, PendingAskEntry } from '../../../core/src/messages.js';
 import { useArtifacts } from '../artifacts/artifactsStore.js';
 import { artifactAuthor, artifactWhen } from '../artifacts/artifactsView.js';
-import { activityOf } from '../asistente/asistenteRules.js';
-import { TeamRow } from '../asistente/TeamColumn.js';
 import { useDayLog } from '../history/dayLogStore.js';
 import { JarvisChat } from '../jarvis/JarvisChat.js';
 import { useJarvisChatState } from '../jarvis/jarvisChatState.js';
@@ -16,10 +14,11 @@ import { AutoClosedAsks } from '../pendingAsks/AutoClosedAsks.js';
 import { DelegatedAsk } from '../pendingAsks/PendingAsksPanel.js';
 import { askWhen } from '../pendingAsks/pendingAsksView.js';
 import { useWritableAgents } from '../terminal/agentInput.js';
+import type { AgentActions } from '../views/agentActions.js';
 import { type AgentView, KIND_COLOR } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
 import { callsForYou } from '../views/controlRules.js';
 import { inOfficeOnly } from '../views/inOffice.js';
+import { activityOf } from './asistenteRules.js';
 import { JarvisPresence, type PresenceHandle } from './JarvisPresence.js';
 import {
   needKeyOf,
@@ -28,6 +27,7 @@ import {
   untilText,
   workingCount,
 } from './nucleoRules.js';
+import { TeamRow } from './TeamColumn.js';
 
 const ARTIFACTS_SHOWN = 4;
 /** After the last key or answer, the sphere stays small this long. */
@@ -105,7 +105,7 @@ function NeedsColumn({
   jarvis,
 }: {
   views: AgentView[];
-  actions: BoardActions;
+  actions: AgentActions;
   model: NowModel;
   meetings: readonly Meeting[];
   jarvis?: JarvisLink;
@@ -169,7 +169,7 @@ function NeedsColumn({
 }
 
 /** One agent in «En marcha»: its state dot, name and what it does. */
-function AgentRow({ view: v, actions }: { view: AgentView; actions: BoardActions }) {
+function AgentRow({ view: v, actions }: { view: AgentView; actions: AgentActions }) {
   return (
     <li>
       <button
@@ -195,7 +195,7 @@ function AgentRow({ view: v, actions }: { view: AgentView; actions: BoardActions
  * folded and closed at first (2026-11-26): «En marcha» is the office's; these
  * only peek in, and never say «te necesita» (2026-11-28).
  */
-function OtherSessions({ views, actions }: { views: AgentView[]; actions: BoardActions }) {
+function OtherSessions({ views, actions }: { views: AgentView[]; actions: AgentActions }) {
   if (views.length === 0) return null;
   const waiting = views.filter((v) => v.waitsElsewhere).length;
   return (
@@ -229,7 +229,7 @@ function UnderwayColumn({
   views: AgentView[];
   /** Sessions outside the office worth a look (`outsideWorthSeeing`). */
   outside: AgentView[];
-  actions: BoardActions;
+  actions: AgentActions;
   model: NowModel;
   meetings: readonly Meeting[];
 }) {
@@ -326,7 +326,7 @@ export function NucleoView({
   asked,
 }: {
   views: AgentView[];
-  actions: BoardActions;
+  actions: AgentActions;
   jarvis: AgentView | undefined;
   onSummonJarvis?: () => void;
   asked?: AskedPermission;

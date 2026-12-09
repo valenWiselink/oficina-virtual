@@ -13,21 +13,15 @@ import { transport } from '../transport/index.js';
 import { hasDesktopUpdates } from '../updates/desktopUpdates.js';
 import { UpdateHelpRows } from '../updates/UpdateHelpRows.js';
 import { setOperatorName, useOperatorName } from '../views/officeMemory.js';
-import { setWorkspacesOn, useWorkspacesOn } from '../workspaces/workspaceTabsSetting.js';
 import { TerminalSchemePicker } from './TerminalSchemePicker.js';
 import { Button } from './ui/Button.js';
 import { Modal } from './ui/Modal.js';
 import { Switch } from './ui/Switch.js';
 import { TextInput } from './ui/TextInput.js';
 
-// The pixel office's settings (export/import layout, furniture asset folders,
-// always-on name labels, ghosts, areas) left with it on 2026-10-19: the board
-// and the graph have no layout, and offering them would be a lie.
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  isDebugMode: boolean;
-  onToggleDebugMode: () => void;
   watchAllSessions: boolean;
   onToggleWatchAllSessions: () => void;
   /** ACTUAL install state (the hooksStatus message), not the hooksEnabled
@@ -49,15 +43,11 @@ interface SettingsModalProps {
   onShutdown?: () => void;
   /** Run the guided tour again. */
   onShowGuide?: () => void;
-  /** Play the animated presentation again. */
-  onShowIntro?: () => void;
 }
 
 export function SettingsModal({
   isOpen,
   onClose,
-  isDebugMode,
-  onToggleDebugMode,
   watchAllSessions,
   onToggleWatchAllSessions,
   hooksInstalled,
@@ -70,7 +60,6 @@ export function SettingsModal({
   onTerminalDockChange,
   onShutdown,
   onShowGuide,
-  onShowIntro,
 }: SettingsModalProps) {
   const soundMode = useSoundMode();
   const backgroundAgents = useBackgroundAgents();
@@ -78,7 +67,6 @@ export function SettingsModal({
   const calm = useCalmMode();
   const appTheme = useAppThemeChoice();
   const operatorName = useOperatorName();
-  const workspacesOn = useWorkspacesOn();
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Ajustes" width={500}>
@@ -115,12 +103,6 @@ export function SettingsModal({
           />
         )}
         <TerminalSchemePicker />
-        <Switch
-          label="Espacios de trabajo"
-          description="Las pestañas de arriba y «Mover a…». Apagado, ves a todos los agentes; tus espacios quedan guardados"
-          checked={workspacesOn}
-          onChange={() => setWorkspacesOn(!workspacesOn)}
-        />
         <Switch
           label="Modo calma"
           description="Sin efectos decorativos: queda sólo lo que dice el estado"
@@ -185,28 +167,16 @@ export function SettingsModal({
           checked={hooksInstalled}
           onChange={onToggleHooksEnabled}
         />
-        <Switch
-          label="Vista de depuración"
-          description="Muestra lo que la oficina recibe de cada agente"
-          checked={isDebugMode}
-          onChange={onToggleDebugMode}
-        />
       </Section>
-      <HelpSection onShowGuide={onShowGuide} onShowIntro={onShowIntro} />
+      <HelpSection onShowGuide={onShowGuide} />
       {onShutdown && <ShutdownRow onShutdown={onShutdown} />}
     </Modal>
   );
 }
 
-/** Ayuda: the guide and the presentation (desktop layout), and inside the
- *  desktop app the version installed and "Buscar actualizaciones". */
-function HelpSection({
-  onShowGuide,
-  onShowIntro,
-}: {
-  onShowGuide?: () => void;
-  onShowIntro?: () => void;
-}) {
+/** Ayuda: the guide, and inside the desktop app the version installed and
+ *  "Buscar actualizaciones". */
+function HelpSection({ onShowGuide }: { onShowGuide?: () => void }) {
   if (!onShowGuide && !hasDesktopUpdates()) return null;
   return (
     <Section title="Ayuda">
@@ -216,14 +186,6 @@ function HelpSection({
           description="Un recorrido rápido por la oficina"
           action="Ver la guía"
           onClick={onShowGuide}
-        />
-      )}
-      {onShowGuide && onShowIntro && (
-        <ActionRow
-          label="Presentación"
-          description="De qué se trata la oficina, en menos de un minuto"
-          action="Ver la presentación"
-          onClick={onShowIntro}
         />
       )}
       <UpdateHelpRows />

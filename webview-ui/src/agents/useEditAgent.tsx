@@ -6,7 +6,6 @@ import { TextInput } from '../components/ui/TextInput.js';
 import { findJarvis } from '../jarvis/jarvisRules.js';
 import { ClawdColorPicker } from '../launch/ClawdColorPicker.js';
 import type { AgentView } from '../views/agentViews.js';
-import { useWorkspaces } from '../workspaces/workspaceStore.js';
 import {
   editAgent,
   EFFORT_CHOICES,
@@ -42,15 +41,12 @@ interface Draft {
 
 const scopeOf = (view: AgentView): SupervisionScope => {
   const s = view.supervision;
-  if (s?.kind === 'workspace' && s.workspaceId) {
-    return { kind: 'workspace', workspaceId: s.workspaceId, name: s.name ?? '' };
-  }
-  if (s?.kind === 'agents' || s?.kind === 'all') return { kind: s.kind };
+  // A workspace's supervisor (before workspaces went) reads as its picked few.
+  if (s?.kind === 'agents' || s?.kind === 'workspace') return { kind: 'agents' };
+  if (s?.kind === 'all') return { kind: 'all' };
   return { kind: 'none' };
 };
-const sameScope = (a: SupervisionScope, b: SupervisionScope) =>
-  a.kind === b.kind &&
-  (a.kind !== 'workspace' || (b.kind === 'workspace' && a.workspaceId === b.workspaceId));
+const sameScope = (a: SupervisionScope, b: SupervisionScope) => a.kind === b.kind;
 
 type Phase = 'edit' | 'restarting' | { done: string };
 
@@ -65,7 +61,6 @@ export function useEditAgent(views: readonly AgentView[]): {
 } {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [phase, setPhase] = useState<Phase>('edit');
-  const workspaces = useWorkspaces();
 
   const requestEdit = useCallback(
     (id: number) => {
@@ -180,7 +175,6 @@ export function useEditAgent(views: readonly AgentView[]): {
             <SupervisionField
               scope={draft.scope}
               picked={draft.picked}
-              workspaces={workspaces.workspaces}
               candidates={teamCandidates(views, draft.id)}
               disabled={!draft.canSetRun}
               jarvisTaken={(findJarvis(views)?.id ?? draft.id) !== draft.id}

@@ -1,4 +1,4 @@
-import type { AgentIdentity, AgentTask } from '../../../core/src/messages.js';
+import type { AgentIdentity } from '../../../core/src/messages.js';
 import { transport } from '../transport/index.js';
 
 /**
@@ -53,27 +53,9 @@ export function displayName(
   return name ? clip(name, NAME_MAX_CHARS) : undefined;
 }
 
-/** The task the agent is on right now, if it keeps a task list. */
-export function currentTask(id: number): AgentTask | undefined {
-  return identities.get(id)?.tasks.find((t) => t.status === 'in_progress');
-}
-
 /** "3/7" over the agent's task list, or undefined without one. */
 export function taskProgress(id: number): string | undefined {
   const tasks = identities.get(id)?.tasks ?? [];
   if (tasks.length === 0) return undefined;
   return `${tasks.filter((t) => t.status === 'completed').length}/${tasks.length}`;
-}
-
-/** Second line under the name: ticket, task progress and folder, when known
- *  and not already the name itself. */
-export function identityDetails(id: number, shownName: string | undefined): string {
-  const identity = identities.get(id);
-  const folder = folderName(identity?.cwd);
-  const parts = [
-    identity?.ticket,
-    taskProgress(id),
-    folder && folder !== shownName ? folder : undefined,
-  ].filter(Boolean);
-  return parts.join(' · ');
 }

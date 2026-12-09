@@ -96,34 +96,3 @@ export interface DaySummary {
   /** Whoever finished the most (tasks and turns), when anyone did. */
   star?: { agent: string; agentId?: number; count: number };
 }
-
-/** The day in numbers, for the evening summary. */
-export function daySummary(entries: DayLogEntry[]): DaySummary {
-  const tally = new Map<string, { agent: string; agentId?: number; count: number }>();
-  for (const e of entries) {
-    if (e.kind !== 'tarea' && e.kind !== 'termino') continue;
-    const t = tally.get(e.agent) ?? { agent: e.agent, agentId: e.agentId, count: 0 };
-    t.count++;
-    tally.set(e.agent, t);
-  }
-  const star = [...tally.values()].sort((a, b) => b.count - a.count)[0];
-  return {
-    tasks: entries.filter((e) => e.kind === 'tarea').length,
-    turns: entries.filter((e) => e.kind === 'termino').length,
-    prs: new Set(entries.filter((e) => e.prUrl).map((e) => e.prUrl)).size,
-    merged: new Set(entries.filter((e) => e.kind === 'mergeado').map((e) => e.prUrl ?? e.text))
-      .size,
-    answered: entries.filter((e) => e.kind === 'respuesta').length,
-    star,
-  };
-}
-
-/** "12 tareas · 30 turnos · 3 PRs": only what happened. */
-export function summaryLine(s: DaySummary): string {
-  const parts: string[] = [];
-  if (s.tasks > 0) parts.push(s.tasks === 1 ? '1 tarea' : `${s.tasks} tareas`);
-  if (s.turns > 0) parts.push(s.turns === 1 ? '1 turno terminado' : `${s.turns} turnos terminados`);
-  if (s.prs > 0) parts.push(s.prs === 1 ? '1 PR' : `${s.prs} PRs`);
-  if (s.answered > 0) parts.push(s.answered === 1 ? '1 permiso' : `${s.answered} permisos`);
-  return parts.join(' · ');
-}

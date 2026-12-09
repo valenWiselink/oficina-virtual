@@ -17,7 +17,6 @@ const view = (id: number, name: string, kind: AgentView['kind'], folder?: string
 const actions = (): PaletteActions => ({
   onOpenAgent: vi.fn(),
   onNewAgent: vi.fn(),
-  onSetView: vi.fn(),
   onOpenHistory: vi.fn(),
   onOpenSettings: vi.fn(),
   onBroadcast: vi.fn(),
@@ -38,7 +37,7 @@ describe('fuzzy filter', () => {
 
   it('puts the closer match first', () => {
     const cmds = buildCommands([], actions(), false);
-    expect(filterCommands(cmds, 'graf')[0].id).toBe('grafo');
+    expect(filterCommands(cmds, 'hist')[0].id).toBe('historial');
     expect(filterCommands(cmds, 'ajus')[0].id).toBe('ajustes');
   });
 

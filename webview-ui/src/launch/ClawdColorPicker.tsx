@@ -1,4 +1,4 @@
-import { CharacterMugShot } from '../components/CharacterMugShot.js';
+import { AgentSwatch } from '../components/AgentSwatch.js';
 import { CLAWD_COLOR_NAMES } from './clawdColors.js';
 
 /** The agent's colour, as the Clawd it will be. */
@@ -26,7 +26,7 @@ export function ClawdColorPicker({
                 : 'border-border bg-bg hover:border-border-strong'
             }`}
           >
-            <CharacterMugShot palette={palette} hueShift={0} size={32} />
+            <AgentSwatch palette={palette} hueShift={0} size={32} />
             <span className="text-2xs text-text-muted">{color}</span>
           </button>
         ))}

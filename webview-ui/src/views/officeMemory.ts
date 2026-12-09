@@ -1,6 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
-
-import type { DaySummary } from '../history/dayLogView.js';
+import { useSyncExternalStore } from 'react';
 
 /**
  * What the office remembers across days, in this browser: your name for the
@@ -10,8 +8,6 @@ import type { DaySummary } from '../history/dayLogView.js';
 const NAME_KEY = 'oficina.nombre';
 const DAYS_KEY = 'oficina.dias';
 const CLEAN_KEY = 'oficina.racha';
-/** Days of summaries and clean days kept. */
-const KEEP_DAYS = 60;
 
 export interface DayRecord {
   tasks: number;
@@ -58,48 +54,13 @@ export function useOperatorName(): string {
   return useSyncExternalStore(subscribe, () => name);
 }
 
-/** A past day's record, if this browser saw it. */
-export function dayRecord(day: number): DayRecord | undefined {
-  return dayRecords()[String(day)];
-}
-
 /** Every day this browser kept (the last 60), by day number. */
 export function dayRecords(): Record<string, DayRecord> {
   return read<Record<string, DayRecord>>(DAYS_KEY, {});
 }
 
-/** Keep today's numbers (called as they change). */
-export function useRememberDay(day: number, summary: DaySummary): void {
-  const { tasks, turns, prs, merged } = summary;
-  useEffect(() => {
-    if (tasks + turns + prs === 0) return;
-    const days = read<Record<string, DayRecord>>(DAYS_KEY, {});
-    days[String(day)] = { tasks, turns, prs, merged };
-    const kept = Object.keys(days)
-      .map(Number)
-      .filter((d) => d > day - KEEP_DAYS);
-    write(DAYS_KEY, Object.fromEntries(kept.map((d) => [String(d), days[String(d)]])));
-  }, [day, tasks, turns, prs, merged]);
-}
-
 export function cleanDays(): number[] {
   return read<number[]>(CLEAN_KEY, []);
-}
-
-export function markCleanDay(day: number): void {
-  const days = cleanDays();
-  if (days.includes(day)) return;
-  write(
-    CLEAN_KEY,
-    [...days, day].filter((d) => d > day - KEEP_DAYS),
-  );
-  for (const l of listeners) l();
-}
-
-/** "ayer: 12 tareas y 3 PRs" for the morning greeting. */
-export function yesterdayLine(record: DayRecord | undefined): string | undefined {
-  const parts = recallParts(record);
-  return parts ? `ayer: ${parts}` : undefined;
 }
 
 /** "12 tareas y 3 PRs mergeados": what a day left, merges over PRs asked

@@ -13,8 +13,6 @@ interface CommandPaletteProps extends PaletteActions {
   open: boolean;
   onClose: () => void;
   views: AgentView[];
-  /** The workspace an agent is in, shown beside its status. */
-  spaceOf?: (view: AgentView) => string | undefined;
 }
 
 /**
@@ -27,15 +25,15 @@ export function CommandPalette({ open, ...props }: CommandPaletteProps) {
   return <PaletteBody {...props} />;
 }
 
-function PaletteBody({ onClose, views, spaceOf, ...actions }: Omit<CommandPaletteProps, 'open'>) {
+function PaletteBody({ onClose, views, ...actions }: Omit<CommandPaletteProps, 'open'>) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const focused = useFocus().active;
   const commands = useMemo(
-    () => buildCommands(views, actions, focused, spaceOf),
+    () => buildCommands(views, actions, focused),
     // The callbacks are new every render; the list only depends on these.
-    [views, focused, spaceOf], // eslint-disable-line react-hooks/exhaustive-deps
+    [views, focused], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const shown = useMemo(() => filterCommands(commands, query), [commands, query]);
   const current = Math.min(active, Math.max(0, shown.length - 1));

@@ -4,7 +4,7 @@ import {
   createResearchTracker,
   RESEARCH_LINGER_MS,
   RESEARCH_STREAK,
-} from '../src/office/behaviors/researchTracker.js';
+} from '../src/identity/researchTracker.js';
 
 function tracker() {
   let now = 1000;

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 /**
  * How tall Jarvis's chat panel is (asked 2026-10-30: it can grow up to the
  * top of the office). You drag its top edge or maximize it from its header;
@@ -7,13 +5,10 @@ import { useState } from 'react';
  * small the window gets, so a remembered height never pushes it off-screen.
  */
 
-const KEY = 'oficina.jarvisAlto';
 export const PANEL_MIN_PX = 280;
 export const PANEL_DEFAULT_PX = 640;
 /** What the office keeps free around it: the bubble below (84) and a margin above (16). */
 export const PANEL_FREE_PX = 100;
-/** One ↑/↓ on its edge. */
-export const PANEL_STEP_PX = 40;
 /** Dragged this close to the top, it is maximized (and follows the window). */
 const SNAP_PX = 12;
 
@@ -66,30 +61,4 @@ export function toggleMax(size: PanelSize, room: number): PanelSize {
 export function panelHeightCss(size: PanelSize): string {
   const room = `calc(100% - ${PANEL_FREE_PX}px)`;
   return size.max ? room : `min(${size.height}px, ${room})`;
-}
-
-/** Its CSS min-height: what it needs, unless the office is smaller still. */
-export const PANEL_MIN_CSS = `min(${PANEL_MIN_PX}px, calc(100% - ${PANEL_FREE_PX}px))`;
-
-function recall(): PanelSize {
-  try {
-    return parsePanelSize(localStorage.getItem(KEY));
-  } catch {
-    return DEFAULT_SIZE;
-  }
-}
-
-/** Its size, and a setter: `keep` saves it (at the end of a drag, not on every move). */
-export function useJarvisPanelSize(): [PanelSize, (next: PanelSize, keep?: boolean) => void] {
-  const [size, setSize] = useState(recall);
-  const update = (next: PanelSize, keep = true) => {
-    setSize(next);
-    if (!keep) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* blocked storage: it lasts this tab */
-    }
-  };
-  return [size, update];
 }

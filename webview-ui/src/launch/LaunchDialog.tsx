@@ -10,7 +10,6 @@ import { Modal } from '../components/ui/Modal.js';
 import { TextInput } from '../components/ui/TextInput.js';
 import type { Directory } from '../hooks/useExtensionMessages.js';
 import { transport } from '../transport/index.js';
-import { noteLaunch, useWorkspaces } from '../workspaces/workspaceStore.js';
 import { ClawdColorPicker } from './ClawdColorPicker.js';
 import { CLAWD_COLOR_NAMES } from './clawdColors.js';
 import {
@@ -51,7 +50,6 @@ export function useLaunchDialog(
   launchDialog: React.ReactNode;
 } {
   const [pending, setPending] = useState<PendingLaunch | null>(null);
-  const { workspaces } = useWorkspaces();
 
   const requestLaunch = useCallback(
     (directory: Directory, asJarvis = false) => {
@@ -98,7 +96,6 @@ export function useLaunchDialog(
           ? undefined
           : (pending.supervision as LaunchAgent['supervision']),
     });
-    noteLaunch(pending.directory.path);
     setPending(null);
   };
 
@@ -184,7 +181,6 @@ export function useLaunchDialog(
           <SupervisionField
             scope={pending.supervision}
             picked={[]}
-            workspaces={workspaces}
             candidates={[]}
             disabled={false}
             allowPicked={false}

@@ -138,13 +138,6 @@ export function voiceOn(s: JarvisVoiceState = state): boolean {
   return !!s.status && s.status.engine !== 'off' && !s.muted && !s.hushed;
 }
 
-/** A meeting under way: it keeps quiet, without touching your «Silenciar». */
-export function setJarvisHushed(hushed: boolean): void {
-  if (!!state.hushed === hushed) return;
-  if (hushed) stopJarvis();
-  set({ hushed });
-}
-
 /** Say Jarvis's latest answer (agent `id`), after what it is saying now. */
 export function sayLatest(id: number): void {
   if (!voiceOn()) return;

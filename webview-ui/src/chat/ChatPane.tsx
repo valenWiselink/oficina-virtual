@@ -14,11 +14,10 @@ import { playBonkSound } from '../notificationSound.js';
 import { ApproveButtons } from '../permissions/ApproveButtons.js';
 import { useWritableAgents } from '../terminal/agentInput.js';
 import { terminalShortcut } from '../terminal/terminalShortcuts.js';
+import type { AgentActions } from '../views/agentActions.js';
+import { agentColor } from '../views/agentColor.js';
 import type { AgentView } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
-import { ChoiceReplies } from '../views/CardExtras.js';
 import { offersQuickReplies } from '../views/cardRules.js';
-import { clawdColor } from '../views/clawdColor.js';
 import { useChatFontSize, zoomChatFont } from './chatFont.js';
 import { type Attachment, saveImage } from './chatImages.js';
 import {
@@ -31,6 +30,7 @@ import {
   usePendingMessages,
 } from './chatStore.js';
 import { isLongAnswer, pendingNote, withChatHint, withoutChatHint } from './chatText.js';
+import { ChoiceReplies } from './ChoiceReplies.js';
 import { Composer, type SendResult } from './Composer.js';
 import { Markdown } from './Markdown.js';
 import { PathAgentContext } from './pathAgent.js';
@@ -71,7 +71,7 @@ export function ChatPane({
   focusSignal,
 }: {
   view: AgentView;
-  actions: BoardActions;
+  actions: AgentActions;
   /** Type the text into the agent's terminal (after its images' paths) and
    *  press Enter; resolves whether it got there (sendToAgent). */
   onSend: (text: string, images?: readonly string[]) => Promise<boolean>;
@@ -139,7 +139,7 @@ export function ChatPane({
   };
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
 
-  const color = clawdColor(view.palette, view.hueShift);
+  const color = agentColor(view.palette, view.hueShift);
   return (
     // -inset-4: cover the dark gap the terminal keeps around itself.
     <div
@@ -488,7 +488,7 @@ function AgentNow({
   onShowTerminal,
 }: {
   view: AgentView;
-  actions: BoardActions;
+  actions: AgentActions;
   onShowTerminal: () => void;
 }) {
   if (view.permission && actions.onAllow && actions.onDeny) {
@@ -541,7 +541,7 @@ function ChatChoices({
   track,
 }: {
   view: AgentView;
-  actions: BoardActions;
+  actions: AgentActions;
   track: (text: string) => (sent: boolean) => void;
 }) {
   const writable = useWritableAgents().has(view.id);

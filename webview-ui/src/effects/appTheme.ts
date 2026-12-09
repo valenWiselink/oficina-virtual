@@ -71,8 +71,3 @@ function subscribe(listener: () => void): () => void {
 export function useAppThemeChoice(): AppThemeChoice {
   return useSyncExternalStore(subscribe, () => choice);
 }
-
-/** The theme on screen now, re-rendering when it changes. */
-export function useAppTheme(): AppTheme {
-  return useSyncExternalStore(subscribe, () => applied);
-}

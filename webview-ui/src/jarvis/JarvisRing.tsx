@@ -47,19 +47,3 @@ export function JarvisRing({
     </svg>
   );
 }
-
-/** A row of bars, as if it were speaking: the visor's mark. */
-export function JarvisVoiceBars() {
-  const heights = [10, 20, 32, 24, 36, 18, 28, 14, 22, 8];
-  return (
-    <div aria-hidden="true" className="flex items-center gap-5 h-36 text-jarvis">
-      {heights.map((h, i) => (
-        <span
-          key={i}
-          className="jarvis-bar block w-4 rounded-full bg-current"
-          style={{ height: h, animationDelay: `${(i % 5) * 0.14}s` }}
-        />
-      ))}
-    </div>
-  );
-}

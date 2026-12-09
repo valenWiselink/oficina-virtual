@@ -12,16 +12,6 @@ import type { Spend } from './usageText.js';
 /** What an agent is doing, as the views show it. */
 export type AgentKind = 'needs' | 'meet' | 'research' | 'work' | 'think' | 'done' | 'idle';
 
-/** Board column per kind. Thinking and running a tool are both "busy" to the
- *  operator, so they share a column; the card still says which. "Terminó"
- *  (a finished turn with an answer to read) and "Sin tarea" stay apart. */
-export const BOARD_COLUMNS = [
-  { id: 'needs', title: 'Te necesita', kinds: ['needs'] },
-  { id: 'work', title: 'Trabajando', kinds: ['meet', 'research', 'work', 'think'] },
-  { id: 'done', title: 'Terminó', kinds: ['done'] },
-  { id: 'idle', title: 'Sin tarea', kinds: ['idle'] },
-] as const satisfies ReadonlyArray<{ id: string; title: string; kinds: readonly AgentKind[] }>;
-
 /** The one colour of each state, everywhere (board dot, terminal tab, graph,
  *  terminal header): busy is one colour whatever the activity, and finished
  *  is never painted like "no task". */
@@ -152,7 +142,7 @@ export interface AgentView {
   waitsElsewhere?: boolean;
 }
 
-/** Minimal per-character facts the views need (OfficeState's Character). */
+/** Minimal per-character facts the views need (AgentRegistry's AgentRecord). */
 export interface CharacterFacts {
   palette: number;
   hueShift: number;
