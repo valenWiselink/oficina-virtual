@@ -15,7 +15,7 @@ import {
   readChoice,
   swipeOf,
   urgentInMeeting,
-} from '../src/asistente/asistenteRules.ts';
+} from '../src/nucleo/asistenteRules.ts';
 
 describe('a swipe on a card', () => {
   it('sideways and far enough; a tap or a scroll is nothing', () => {

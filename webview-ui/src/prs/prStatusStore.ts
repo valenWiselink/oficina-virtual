@@ -28,13 +28,3 @@ function subscribe(listener: () => void): () => void {
 export function usePrStatuses(): ReadonlyMap<string, PrStatus> {
   return useSyncExternalStore(subscribe, () => statuses);
 }
-
-export function prStatusOf(url: string): PrStatus | undefined {
-  return statuses.get(url);
-}
-
-/** Called when a PR turns merged while the office is open. */
-export function onPrMerged(listener: (url: string) => void): () => void {
-  mergeListeners.add(listener);
-  return () => mergeListeners.delete(listener);
-}

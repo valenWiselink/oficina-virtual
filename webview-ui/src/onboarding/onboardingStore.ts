@@ -25,5 +25,4 @@ function mark(key: string): void {
 
 export const welcomeDone = (): boolean => read(WELCOME_KEY);
 export const markWelcomeDone = (): void => mark(WELCOME_KEY);
-export const tourDone = (): boolean => read(TOUR_KEY);
 export const markTourDone = (): void => mark(TOUR_KEY);

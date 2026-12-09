@@ -5,11 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AgentRuntime } from '../src/agentRuntime.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
-import {
-  type AssetCache,
-  type ClientMessageContext,
-  handleClientMessage,
-} from '../src/clientMessageHandler.js';
+import { type ClientMessageContext, handleClientMessage } from '../src/clientMessageHandler.js';
 import { getHooksEnabled, readConfig, setHooksEnabled } from '../src/configPersistence.js';
 import { TERMINAL_REQUIRES_TOKEN_REASON } from '../src/constants.js';
 import { FileStateAdapter } from '../src/fileStateAdapter.js';
@@ -54,12 +50,12 @@ function createTestAgent(overrides: Partial<AgentState> = {}): AgentState {
 }
 
 /**
- * These tests exercise the area-related dispatch branches and the load-order
- * invariant in handleWebviewReady. They isolate the on-disk config + state
+ * These tests exercise the settings and hooks dispatch branches and the
+ * load-order invariant in handleWebviewReady. They isolate the on-disk config + state
  * files by redirecting $HOME to a fresh temp dir for every test, so the
  * standalone adapter writes its config.json there.
  */
-describe('clientMessageHandler: areas + carpet wire ordering', () => {
+describe('clientMessageHandler: settings, hooks and the handshake order', () => {
   let tempHome: string;
   let originalHome: string | undefined;
   let store: AgentStateStore;
@@ -68,8 +64,8 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
 
   // Tokened by default: these suites pin what a message DOES; the read-only
   // gate for untokened clients has its own suite below.
-  function freshCtx(cache: AssetCache | null = null): ClientMessageContext {
-    return { store, cache, privileged: true };
+  function freshCtx(): ClientMessageContext {
+    return { store, privileged: true };
   }
 
   beforeEach(() => {
@@ -92,67 +88,6 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     store.dispose();
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
-
-  // ── saveAreaMappings ─────────────────────────────────────────
-
-  describe('saveAreaMappings', () => {
-    it('persists a valid mapping payload to cfg.standalone.areaMappings', () => {
-      handleClientMessage(
-        {
-          type: 'saveAreaMappings',
-          mappings: { frontend: ['Engineering'], design: ['Engineering', 'Design'] },
-        },
-        (m) => sent.push(m),
-        ctx,
-      );
-
-      const cfg = readConfig();
-      expect(cfg.standalone.areaMappings).toEqual({
-        frontend: ['Engineering'],
-        design: ['Engineering', 'Design'],
-      });
-    });
-
-    it('is a no-op when mappings is missing or not an object', () => {
-      handleClientMessage({ type: 'saveAreaMappings' }, (m) => sent.push(m), ctx);
-      handleClientMessage(
-        { type: 'saveAreaMappings', mappings: 'not-an-object' },
-        (m) => sent.push(m),
-        ctx,
-      );
-
-      const cfg = readConfig();
-      expect(cfg.standalone.areaMappings).toEqual({});
-    });
-
-    it('does not leak into the vscode namespace', () => {
-      handleClientMessage(
-        { type: 'saveAreaMappings', mappings: { frontend: ['Engineering'] } },
-        (m) => sent.push(m),
-        ctx,
-      );
-
-      const cfg = readConfig();
-      expect(cfg.standalone.areaMappings).toEqual({ frontend: ['Engineering'] });
-      expect(cfg.vscode.areaMappings).toEqual({});
-    });
-  });
-
-  // ── setShowAreas ─────────────────────────────────────────────
-
-  describe('setShowAreas', () => {
-    it('persists the boolean via the adapter (standalone namespace)', () => {
-      handleClientMessage({ type: 'setShowAreas', enabled: true }, (m) => sent.push(m), ctx);
-
-      const adapter = store.getAdapter()!;
-      expect(adapter.getSetting('pixel-agents.showAreas', false)).toBe(true);
-
-      handleClientMessage({ type: 'setShowAreas', enabled: false }, (m) => sent.push(m), ctx);
-      expect(adapter.getSetting('pixel-agents.showAreas', true)).toBe(false);
-    });
-  });
-
-  // ── hooksStatus (actual install state, not the hooksEnabled setting) ──
 
   describe('hooksStatus', () => {
     it('webviewReady reports installed: false when no hooks are in settings.json', async () => {
@@ -300,326 +235,37 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
   // ── handleWebviewReady ordering ──────────────────────────────
 
   describe('handleWebviewReady ordering', () => {
-    it('emits settingsLoaded with showAreas before areaMappingsLoaded before existingAgents', () => {
-      // Seed config so the assertion proves the values round-trip via the
-      // dispatch rather than just relying on hard-coded defaults.
-      handleClientMessage({ type: 'setShowAreas', enabled: true }, (m) => sent.push(m), ctx);
-      handleClientMessage(
-        { type: 'saveAreaMappings', mappings: { frontend: ['Engineering'] } },
-        (m) => sent.push(m),
-        ctx,
-      );
-      sent = [];
-
-      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
-
-      const types = sent.map((m) => m.type);
-
-      const iSettings = types.indexOf('settingsLoaded');
-      const iAreaMappings = types.indexOf('areaMappingsLoaded');
-      const iExistingAgents = types.indexOf('existingAgents');
-
-      expect(iSettings).toBeGreaterThanOrEqual(0);
-      expect(iAreaMappings).toBeGreaterThanOrEqual(0);
-      expect(iExistingAgents).toBeGreaterThanOrEqual(0);
-      expect(iSettings).toBeLessThan(iAreaMappings);
-      expect(iAreaMappings).toBeLessThan(iExistingAgents);
-
-      const settings = sent[iSettings] as { showAreas?: boolean };
-      expect(settings.showAreas).toBe(true);
-
-      const mappings = sent[iAreaMappings] as { mappings?: Record<string, string[]> };
-      expect(mappings.mappings).toEqual({ frontend: ['Engineering'] });
-    });
-
-    it('emits layoutLoaded after existingAgents so buffered agents materialize', () => {
-      // The webview buffers agents from existingAgents and only materializes
-      // them on the next layoutLoaded. If layout arrives first, a client
-      // connecting after agents were created never renders their characters.
-      store.set(1, createTestAgent({ id: 1 }));
-
-      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
-
-      const types = sent.map((m) => m.type);
-      const iExistingAgents = types.indexOf('existingAgents');
-      const iLayout = types.indexOf('layoutLoaded');
-
-      expect(iExistingAgents).toBeGreaterThanOrEqual(0);
-      expect(iLayout).toBeGreaterThanOrEqual(0);
-      expect(iExistingAgents).toBeLessThan(iLayout);
-
-      const existing = sent[iExistingAgents] as { agents?: number[] };
-      expect(existing.agents).toEqual([1]);
-    });
-
-    it('replays agent activity after layoutLoaded so it lands on real characters', () => {
-      // Two things at once, both invisible to the helper's own unit tests:
-      // that handleWebviewReady calls the replay at all, and that it runs AFTER
-      // layoutLoaded. The characters the replay targets only exist once the
-      // layout flush creates them, so an earlier replay is silently dropped and
-      // a reconnecting client shows a working agent as Idle.
+    it('says the office is ready after existingAgents, then replays agent activity', () => {
+      // The page shows once officeReady arrives: every agent must be in by
+      // then, and their state follows so a reconnecting page is not idle.
       store.set(1, createTestAgent({ id: 1, isWaiting: true }));
 
       handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
 
       const types = sent.map((m) => m.type);
-      const iLayout = types.indexOf('layoutLoaded');
+      const iSettings = types.indexOf('settingsLoaded');
+      const iExisting = types.indexOf('existingAgents');
+      const iReady = types.indexOf('officeReady');
       const iStatus = types.indexOf('agentStatus');
 
-      expect(iLayout).toBeGreaterThanOrEqual(0);
-      expect(iStatus).toBeGreaterThanOrEqual(0);
-      expect(iLayout).toBeLessThan(iStatus);
-
+      expect(iSettings).toBeGreaterThanOrEqual(0);
+      expect(iSettings).toBeLessThan(iExisting);
+      expect(iExisting).toBeLessThan(iReady);
+      expect(iReady).toBeLessThan(iStatus);
+      expect(sent[iExisting]).toMatchObject({ agents: [1] });
       expect(sent[iStatus]).toMatchObject({ type: 'agentStatus', id: 1, status: 'waiting' });
     });
 
-    it('emits carpetTilesLoaded after wallTilesLoaded when both are present in the cache', () => {
-      // Hex placeholders are test fixtures, not UI tokens — disable the
-      // centralized-color rule just for this cache literal.
-      /* eslint-disable pixel-agents/no-inline-colors */
-      const cache: AssetCache = {
-        characters: null,
-        pets: null,
-        floorTiles: [[['#000000']]],
-        wallTiles: [[[['#aabbcc']]]],
-        carpetTiles: [[[['#112233']]]],
-        furniture: null,
-        defaultLayout: null,
-      };
-      /* eslint-enable pixel-agents/no-inline-colors */
-      ctx = freshCtx(cache);
-
+    it('sends no office drawing: no sprites, layout or areas', () => {
       handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
-
       const types = sent.map((m) => m.type);
-      const iWalls = types.indexOf('wallTilesLoaded');
-      const iCarpets = types.indexOf('carpetTilesLoaded');
-
-      expect(iWalls).toBeGreaterThanOrEqual(0);
-      expect(iCarpets).toBeGreaterThanOrEqual(0);
-      expect(iWalls).toBeLessThan(iCarpets);
-    });
-
-    it('skips carpetTilesLoaded when the cache has no carpet sprites', () => {
-      const cache: AssetCache = {
-        characters: null,
-        pets: null,
-        floorTiles: null,
-        wallTiles: null,
-        carpetTiles: null,
-        furniture: null,
-        defaultLayout: null,
-      };
-      ctx = freshCtx(cache);
-
-      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
-
-      const carpetMsgs = sent.filter((m) => m.type === 'carpetTilesLoaded');
-      expect(carpetMsgs).toHaveLength(0);
-    });
-
-    it('always emits areaMappingsLoaded, even with no persisted mappings (sends {})', () => {
-      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
-
-      const areaMsgs = sent.filter((m) => m.type === 'areaMappingsLoaded');
-      expect(areaMsgs).toHaveLength(1);
-      expect((areaMsgs[0] as { mappings: Record<string, string[]> }).mappings).toEqual({});
+      for (const gone of ['layoutLoaded', 'areaMappingsLoaded', 'characterSpritesLoaded']) {
+        expect(types).not.toContain(gone);
+      }
     });
   });
 });
 
-describe('clientMessageHandler: saveAgentSeats palette sync', () => {
-  let tempHome: string;
-  let originalHome: string | undefined;
-  let store: AgentStateStore;
-  let sent: Array<Record<string, unknown>>;
-  let ctx: ClientMessageContext;
-
-  // Tokened by default: these suites pin what a message DOES; the read-only
-  // gate for untokened clients has its own suite below.
-  function freshCtx(cache: AssetCache | null = null): ClientMessageContext {
-    return { store, cache, privileged: true };
-  }
-
-  beforeEach(() => {
-    tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-cmh-seats-'));
-    originalHome = process.env.HOME;
-    process.env.HOME = tempHome;
-
-    store = new AgentStateStore();
-    store.setAdapter(new FileStateAdapter({ namespace: 'standalone' }));
-    sent = [];
-    ctx = freshCtx();
-  });
-
-  afterEach(() => {
-    if (originalHome === undefined) {
-      delete process.env.HOME;
-    } else {
-      process.env.HOME = originalHome;
-    }
-    store.dispose();
-    fs.rmSync(tempHome, { recursive: true, force: true });
-  });
-
-  it('syncs in-range palette/hueShift onto the matching AgentState', () => {
-    store.set(1, createTestAgent({ id: 1 }));
-    store.set(2, createTestAgent({ id: 2, palette: 0, hueShift: 0 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: {
-          '1': { palette: 4, hueShift: 120, seatId: 'seat-a' },
-          '2': { palette: 2, hueShift: 60, seatId: 'seat-b' },
-        },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(1)?.palette).toBe(4);
-    expect(store.get(1)?.hueShift).toBe(120);
-    expect(store.get(2)?.palette).toBe(2);
-    expect(store.get(2)?.hueShift).toBe(60);
-  });
-
-  it('drops an out-of-range palette and keeps the existing value', () => {
-    store.set(1, createTestAgent({ id: 1, palette: 1, hueShift: 10 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 99, hueShift: 50, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(1)?.palette).toBe(1);
-    // hueShift 50 is in range → still synced.
-    expect(store.get(1)?.hueShift).toBe(50);
-  });
-
-  it('drops a negative hue shift and keeps the existing value', () => {
-    store.set(1, createTestAgent({ id: 1, palette: 0, hueShift: 30 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 2, hueShift: -5, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    // palette 2 is in range → synced.
-    expect(store.get(1)?.palette).toBe(2);
-    expect(store.get(1)?.hueShift).toBe(30);
-  });
-
-  it('drops a non-integer palette and keeps the existing value', () => {
-    store.set(1, createTestAgent({ id: 1, palette: 5, hueShift: 0 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 2.5, hueShift: 90, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(1)?.palette).toBe(5);
-    expect(store.get(1)?.hueShift).toBe(90);
-  });
-
-  it('accepts the upper hue boundary (360) and lower palette boundary (0)', () => {
-    store.set(1, createTestAgent({ id: 1 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 0, hueShift: 360, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(1)?.palette).toBe(0);
-    expect(store.get(1)?.hueShift).toBe(360);
-  });
-
-  it('silently skips seat entries for unknown agent ids', () => {
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '999': { palette: 3, hueShift: 100, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(999)).toBeUndefined();
-  });
-
-  it('accepts palette 7 when the cache has 8 character sprites', () => {
-    // The guard reads ctx.cache?.characters?.characters.length instead
-    // of hardcoding PALETTE_COUNT. With 8 sprites, palette 7 is valid.
-    const cache: AssetCache = {
-      characters: {
-        characters: [
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-          { down: [[[]]], up: [[[]]], right: [[[]]] },
-        ],
-      },
-      pets: null,
-      floorTiles: null,
-      wallTiles: null,
-      carpetTiles: null,
-      furniture: null,
-      defaultLayout: null,
-    };
-    ctx = freshCtx(cache);
-    store.set(1, createTestAgent({ id: 1 }));
-
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 7, hueShift: 90, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-
-    expect(store.get(1)?.palette).toBe(7);
-    // palette 8 is still out of range for 8 sprites → dropped.
-    handleClientMessage(
-      {
-        type: 'saveAgentSeats',
-        seats: { '1': { palette: 8, hueShift: 90, seatId: null } },
-      },
-      (m) => sent.push(m),
-      ctx,
-    );
-    expect(store.get(1)?.palette).toBe(7);
-  });
-});
-
-/**
- * Terminal control plane: how the handler wires PtySessionManager into the
- * protocol. The data plane (frames over /terminal/:agentId) is covered by
- * terminalRoutes.test.ts; the launch mechanics by standaloneAgentLauncher.
- * test.ts. What's asserted here is the dispatch glue: availability broadcast
- * on webviewReady, live-session re-announcement for reloading browsers, and
- * launch/close routing.
- */
 describe('clientMessageHandler: standalone terminal control plane', () => {
   let tempHome: string;
   let originalHome: string | undefined;
@@ -692,7 +338,7 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
    *  every happy path below is what a client that opened the CLI's URL sees.
    *  The untokened cases pass `privileged: false` explicitly. */
   function ctx(overrides: Partial<ClientMessageContext> = {}): ClientMessageContext {
-    return { store, cache: null, privileged: true, ...overrides };
+    return { store, privileged: true, ...overrides };
   }
 
   function dispatch(msg: Record<string, unknown>, context: ClientMessageContext): void {
@@ -1014,37 +660,6 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     expect(readConfig().directories).toEqual([]);
   });
 
-  it('refuses external asset directory changes from an unprivileged client', () => {
-    // An asset directory is read from outside ~/.pixel-agents/ and its sprites
-    // are sent back over the socket -- an untokened viewer must not choose it.
-    const reloads: number[] = [];
-    const untokened = ctx({ privileged: false, onReloadAssets: async () => void reloads.push(1) });
-    const outside = path.join(tempHome, 'someone-elses-pictures');
-
-    dispatch({ type: 'addExternalAssetDirectory', path: outside }, untokened);
-    dispatch({ type: 'removeExternalAssetDirectory', path: outside }, untokened);
-
-    expect(readConfig().externalAssetDirectories).toEqual([]);
-    expect(reloads).toEqual([]);
-    // Each refusal answers with the real (unchanged) list.
-    expect(sent).toEqual([
-      { type: 'externalAssetDirectoriesUpdated', dirs: [] },
-      { type: 'externalAssetDirectoriesUpdated', dirs: [] },
-    ]);
-  });
-
-  it('applies external asset directory changes from a privileged client', () => {
-    const reloads: number[] = [];
-    const tokened = ctx({ onReloadAssets: async () => void reloads.push(1) });
-    const assets = path.join(tempHome, 'my-assets');
-
-    dispatch({ type: 'addExternalAssetDirectory', path: assets }, tokened);
-    expect(readConfig().externalAssetDirectories).toEqual([assets]);
-    dispatch({ type: 'removeExternalAssetDirectory', path: assets }, tokened);
-    expect(readConfig().externalAssetDirectories).toEqual([]);
-    expect(reloads).toHaveLength(2);
-  });
-
   it('saveDirectory with an invalid path replies directoryRejected and persists nothing', () => {
     const { manager } = workingPtyManager();
     const missing = path.join(tempHome, 'not-there');
@@ -1221,12 +836,8 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
     const before = snapshotHome();
     const untokened: ClientMessageContext = {
       store,
-      cache: null,
       privileged: false,
       onSetHooksEnabled: () => {
-        throw new Error('side effect must not run');
-      },
-      onReloadAssets: () => {
         throw new Error('side effect must not run');
       },
     };
@@ -1234,20 +845,11 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
     for (const msg of [
       { type: 'launchAgent' },
       { type: 'closeAgent', id: 1 },
-      { type: 'saveLayout', layout: { version: 1, cols: 1, rows: 1, tiles: [0], furniture: [] } },
-      { type: 'saveAgentSeats', seats: { 1: { palette: 1 } } },
       { type: 'setSoundEnabled', enabled: false },
-      { type: 'setLastSeenVersion', version: '9.9' },
-      { type: 'setAlwaysShowLabels', enabled: true },
-      { type: 'setGhostHeadlessAgents', enabled: true },
       { type: 'setWatchAllSessions', enabled: true },
       { type: 'setHooksEnabled', providerId: 'claude', enabled: false },
       { type: 'hooksConsentResponse', providerId: 'claude', choice: 'allow' },
       { type: 'setHooksInfoShown' },
-      { type: 'addExternalAssetDirectory', path: directory },
-      { type: 'removeExternalAssetDirectory', path: directory },
-      { type: 'saveAreaMappings', mappings: { Lab: ['project'] } },
-      { type: 'setShowAreas', enabled: true },
       { type: 'setBypassPermissions', enabled: true },
       { type: 'saveDirectory', name: 'Project', path: directory },
       { type: 'removeDirectory', path: directory },
@@ -1260,47 +862,32 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
     expect(snapshotHome()).toEqual(before);
     // Only truth-restoring replies come back -- no suggestions, no diagnostics.
     const replyTypes = new Set(sent.map((m) => m.type));
-    expect([...replyTypes].sort()).toEqual([
-      'areaMappingsLoaded',
-      'externalAssetDirectoriesUpdated',
-      'settingsLoaded',
-    ]);
+    expect([...replyTypes].sort()).toEqual(['settingsLoaded']);
   });
 
   it('answers a refused toggle with the real state so the control snaps back', () => {
-    handleClientMessage({ type: 'setShowAreas', enabled: true }, (m) => sent.push(m), {
+    handleClientMessage({ type: 'setBypassPermissions', enabled: true }, (m) => sent.push(m), {
       store,
-      cache: null,
       privileged: false,
     });
     expect(sent).toContainEqual(
-      expect.objectContaining({ type: 'settingsLoaded', showAreas: false }),
+      expect.objectContaining({ type: 'settingsLoaded', bypassPermissions: false }),
     );
-
-    sent = [];
-    handleClientMessage(
-      { type: 'saveAreaMappings', mappings: { Lab: ['x'] } },
-      (m) => sent.push(m),
-      { store, cache: null, privileged: false },
-    );
-    expect(sent).toEqual([{ type: 'areaMappingsLoaded', mappings: {} }]);
   });
 
   it('still loads the office', () => {
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), {
       store,
-      cache: null,
       privileged: false,
     });
     expect(sent.map((m) => m.type)).toEqual(
-      expect.arrayContaining(['settingsLoaded', 'existingAgents', 'layoutLoaded']),
+      expect.arrayContaining(['settingsLoaded', 'existingAgents', 'officeReady']),
     );
   });
 
   it('tells the client FIRST whether it is read-only, so it never draws the controls', () => {
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), {
       store,
-      cache: null,
       privileged: false,
     });
     expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: true });
@@ -1308,7 +895,6 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
     sent = [];
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), {
       store,
-      cache: null,
       privileged: true,
     });
     expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: false });

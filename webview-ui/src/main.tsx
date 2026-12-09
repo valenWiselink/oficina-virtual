@@ -9,11 +9,12 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { initAppTheme } from './effects/appTheme.js';
 import { isBrowserRuntime } from './runtime';
+import { forgetGoneKeys } from './storageCleanup.js';
 
 async function main() {
   initAppTheme();
+  forgetGoneKeys();
   // browserMock is for Vite dev mode only (UI prototyping without a server).
-  // In standalone server mode, assets are loaded server-side and sent over WebSocket.
   if (isBrowserRuntime && import.meta.env.DEV) {
     const { initBrowserMock } = await import('./browserMock.js');
     await initBrowserMock();

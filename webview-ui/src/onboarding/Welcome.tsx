@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { ClaudeStatus, HooksConsentRequest } from '../../../core/src/messages.js';
-import { CharacterMugShot } from '../components/CharacterMugShot.js';
+import { AgentSwatch } from '../components/AgentSwatch.js';
 import { FolderField } from '../components/FolderField.js';
 import { Button } from '../components/ui/Button.js';
 import { Modal } from '../components/ui/Modal.js';
@@ -143,7 +143,7 @@ function Hello({
     <>
       <div className="flex gap-4" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((palette) => (
-          <CharacterMugShot key={palette} palette={palette} hueShift={0} size={36} />
+          <AgentSwatch key={palette} palette={palette} hueShift={0} size={36} />
         ))}
       </div>
       <p className="m-0 text-sm leading-relaxed">

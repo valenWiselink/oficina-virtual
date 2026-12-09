@@ -10,9 +10,9 @@ import { useTerminalFontSize } from '../terminal/fontZoom.js';
 import type { TerminalSearchHandle } from '../terminal/terminalAddons.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import { useTerminalScheme } from '../terminal/terminalLook.js';
+import type { AgentActions } from '../views/agentActions.js';
 import type { AgentView } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
-import type { AgentAppearance, TabStatus } from './AgentCard.js';
+import type { TabStatus } from './AgentCard.js';
 import { AgentCardBar } from './AgentCardBar.js';
 import { TERMINAL_HEADER_PX, TerminalHeader } from './TerminalHeader.js';
 import { TerminalPaneStack } from './TerminalPaneStack.js';
@@ -41,14 +41,12 @@ interface TerminalDrawerProps {
   sizePx: number;
   /** Mousedown on the inner-edge drag handle; the hook owns the resize gesture. */
   onResizeStart: (e: ReactMouseEvent) => void;
-  /** Look up an agent's character appearance for its tab mug shot. */
-  getAppearance: (agentId: number) => AgentAppearance;
   /** An agent's tab status dot (null until first activity). */
   statusFor: (agentId: number) => TabStatus | null;
   onStatusChange: (agentId: number, status: TerminalConnectionStatus) => void;
   /** The agent as the board shows it, for each terminal's header. */
   viewFor: (agentId: number) => AgentView | undefined;
-  actions: BoardActions;
+  actions: AgentActions;
   /** The terminal kept beside the active one, if any. */
   pinnedId: number | null;
   onTogglePin: (agentId: number) => void;
@@ -146,7 +144,6 @@ export function TerminalDrawer(props: TerminalDrawerProps) {
         onNewAgent={props.onNewAgent}
         activeAgentId={shownAgentId}
         orientation={vertical ? 'horizontal' : 'vertical'}
-        getAppearance={props.getAppearance}
         labelFor={(id) => props.viewFor(id)?.name}
         statusFor={props.statusFor}
         onSelect={props.onSelectAgent}

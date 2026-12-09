@@ -45,22 +45,3 @@ function copyViaEvent(text: string): boolean {
     window.removeEventListener('copy', onCopy, true);
   }
 }
-
-/**
- * Text to paste, or null (nothing to paste, or the user declined). Secure
- * contexts read the clipboard (Safari may show its paste-permission callout).
- * Without the Clipboard API there is no way to read it from script, so the
- * user pastes into a native prompt instead — its field takes the OS paste
- * menu — and that text is what gets pasted.
- */
-export async function readClipboardText(promptLabel: string): Promise<string | null> {
-  if (window.isSecureContext && navigator.clipboard?.readText) {
-    try {
-      return (await navigator.clipboard.readText()) || null;
-    } catch {
-      // Dismissed callout or denied permission: nothing to paste.
-      return null;
-    }
-  }
-  return window.prompt(promptLabel) || null;
-}

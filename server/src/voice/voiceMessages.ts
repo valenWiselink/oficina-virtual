@@ -85,6 +85,9 @@ export function handleVoiceMessage(
       );
       return true;
     }
+    case 'jarvisEarsWarm':
+      gpuEars.warm();
+      return true;
     case 'jarvisHear': {
       const id = typeof msg.id === 'number' ? msg.id : 0;
       const audio = typeof msg.audio === 'string' ? Buffer.from(msg.audio, 'base64') : undefined;

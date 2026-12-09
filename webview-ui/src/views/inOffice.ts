@@ -1,5 +1,4 @@
 import type { AgentView } from './agentViews.js';
-import type { OfficeView } from './useOfficeView.js';
 
 /**
  * Only the agents that run in the office (in one of its own terminals).
@@ -9,12 +8,4 @@ import type { OfficeView } from './useOfficeView.js';
  */
 export function inOfficeOnly<T extends Pick<AgentView, 'canSetRun'>>(views: readonly T[]): T[] {
   return views.filter((v) => v.canSetRun);
-}
-
-/**
- * The screens that show only the office's own agents: Núcleo, the graph and
- * the Asistente. The board keeps everyone (2026-11-20).
- */
-export function showsOfficeOnly(view: OfficeView): boolean {
-  return view !== 'tablero';
 }

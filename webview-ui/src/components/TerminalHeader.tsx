@@ -1,9 +1,9 @@
 import type { PaneMode } from '../chat/chatMode.js';
 import { useNow } from '../hooks/useNow.js';
 import { ApproveButtons } from '../permissions/ApproveButtons.js';
+import type { AgentActions } from '../views/agentActions.js';
+import { agentColor } from '../views/agentColor.js';
 import { type AgentView, KIND_COLOR, waitedFor } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
-import { clawdColor } from '../views/clawdColor.js';
 import { modelShortName, usageDetail } from '../views/usageText.js';
 import { Button } from './ui/Button.js';
 
@@ -13,7 +13,7 @@ export const TERMINAL_HEADER_PX = 36;
 interface TerminalHeaderProps {
   view: AgentView | undefined;
   agentId: number;
-  actions: BoardActions;
+  actions: AgentActions;
   /** This pane is the one pinned beside the active one. */
   pinned: boolean;
   onTogglePin: () => void;
@@ -45,7 +45,7 @@ export function TerminalHeader({
   onModeChange,
 }: TerminalHeaderProps) {
   const now = useNow();
-  const color = view ? clawdColor(view.palette, view.hueShift) : undefined;
+  const color = view ? agentColor(view.palette, view.hueShift) : undefined;
   return (
     <div
       className="flex items-center gap-6 px-8 bg-bg border-b border-border min-w-0"
@@ -112,7 +112,7 @@ export function TerminalHeader({
   );
 }
 
-function HeaderActions({ view, actions }: { view?: AgentView; actions: BoardActions }) {
+function HeaderActions({ view, actions }: { view?: AgentView; actions: AgentActions }) {
   if (view?.permission && actions.onAllow && actions.onDeny) {
     return (
       <ApproveButtons

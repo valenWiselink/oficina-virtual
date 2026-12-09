@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ClaudeStatus, HooksConsentRequest } from '../../../core/src/messages.js';
-import { isSupervised } from '../identity/identityStore.js';
-import { applySavedSound, officeSounds, playPermissionSound } from '../notificationSound.js';
-import { addFileLink } from '../office/behaviors/fileLinksStore.js';
-import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
-import { reconcileExistingAgents } from '../office/engine/existingAgents.js';
-import type { OfficeState } from '../office/engine/officeState.js';
-import { setGhostHeadlessAgents as setRendererGhostHeadlessAgents } from '../office/engine/renderer.js';
-import { setFloorSprites } from '../office/floorTiles.js';
-import { buildDynamicCatalog } from '../office/layout/furnitureCatalog.js';
-import { migrateLayoutColors } from '../office/layout/layoutSerializer.js';
-import { setCarpetSprites } from '../office/sprites/carpetTiles.js';
-import { setPetTemplates } from '../office/sprites/petSpriteData.js';
-import { setCharacterTemplates } from '../office/sprites/spriteData.js';
+import type { AgentRegistry, ToolActivity } from '../agents/agentRegistry.js';
 import {
   extractToolName,
   isSubagentToolName,
   setProviderCapabilities,
-} from '../office/toolUtils.js';
-import type { OfficeLayout, ToolActivity } from '../office/types.js';
-import { setWallSprites } from '../office/wallTiles.js';
+} from '../agents/toolUtils.js';
+import { isSupervised } from '../identity/identityStore.js';
+import { applySavedSound, officeSounds, playPermissionSound } from '../notificationSound.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { setClaudeLook } from '../terminal/terminalLook.js';
 import { transport } from '../transport/index.js';
@@ -41,29 +29,6 @@ export interface SubagentCharacter {
   parentAgentId: number;
   parentToolId: string;
   label: string;
-}
-
-interface FurnitureAsset {
-  id: string;
-  name: string;
-  label: string;
-  category: string;
-  file: string;
-  width: number;
-  height: number;
-  footprintW: number;
-  footprintH: number;
-  isDesk: boolean;
-  canPlaceOnWalls: boolean;
-  groupId?: string;
-  canPlaceOnSurfaces?: boolean;
-  backgroundTiles?: number;
-  orientation?: string;
-  state?: string;
-  mirrorSide?: boolean;
-  rotationScheme?: string;
-  animationGroup?: string;
-  frame?: number;
 }
 
 export interface Directory {
@@ -92,7 +57,6 @@ export interface DirectorySaved {
 
 interface ExtensionMessageState {
   agents: number[];
-  selectedAgent: number | null;
   agentTools: Record<number, ToolActivity[]>;
   agentStatuses: Record<number, string>;
   /** Agents whose last turn ended awaiting user input (vs a plain done). */
@@ -101,9 +65,8 @@ interface ExtensionMessageState {
   agentSeenActivity: Record<number, boolean>;
   subagentTools: Record<number, Record<string, ToolActivity[]>>;
   subagentCharacters: SubagentCharacter[];
+  /** The server sent the agents it has (officeReady): the page can show. */
   layoutReady: boolean;
-  layoutWasReset: boolean;
-  loadedAssets?: { catalog: FurnitureAsset[]; sprites: Record<string, string[][]> };
   directories: Directory[];
   /** Last refused saveDirectory/removeDirectory. The Directory modal shows it
    *  inline. */
@@ -114,16 +77,8 @@ interface ExtensionMessageState {
   /** Paths the host recovered from past sessions, offered as taps in the
    *  Directory modal. Refreshed every time the modal asks. */
   directorySuggestions: string[];
-  /** Distinct directoryNames seen across agents this session — source for the Areas Directory dropdown. */
-  agentDirectoryNames: string[];
-  externalAssetDirectories: string[];
-  lastSeenVersion: string;
-  extensionVersion: string;
   watchAllSessions: boolean;
   setWatchAllSessions: (v: boolean) => void;
-  alwaysShowLabels: boolean;
-  ghostHeadlessAgents: boolean;
-  setGhostHeadlessAgents: (v: boolean) => void;
   hooksEnabled: boolean;
   setHooksEnabled: (v: boolean) => void;
   /** Actual install state per provider (hooksStatus messages) — absent/false
@@ -142,11 +97,6 @@ interface ExtensionMessageState {
   dismissConsentRequest: (providerId: string | null) => void;
   /** Whether claude answers on the host (null until the server says). */
   claudeStatus: ClaudeStatus | null;
-  // Areas
-  areaMappings: Record<string, string[]>;
-  setAreaMappings: (m: Record<string, string[]>) => void;
-  showAreas: boolean;
-  setShowAreas: (v: boolean) => void;
   /** Persisted permission posture for this host; the host applies it at launch. */
   bypassPermissions: boolean;
   setBypassPermissions: (v: boolean) => void;
@@ -173,20 +123,11 @@ function omitKey<T>(record: Record<number, T>, id: number): Record<number, T> {
   return next;
 }
 
-function saveAgentSeats(os: OfficeState): void {
-  transport.send({ type: 'saveAgentSeats', seats: os.getPersistableSeats() });
-}
-
 /** Each agent's last status, so the "done" sound plays once per turn. */
 const lastStatus = new Map<number, string>();
 
-export function useExtensionMessages(
-  getOfficeState: () => OfficeState,
-  onLayoutLoaded?: (layout: OfficeLayout) => void,
-  isEditDirty?: () => boolean,
-): ExtensionMessageState {
+export function useExtensionMessages(getRegistry: () => AgentRegistry): ExtensionMessageState {
   const [agents, setAgents] = useState<number[]>([]);
-  const [selectedAgent, setSelectedAgent] = useState<number | null>(null);
   const [agentTools, setAgentTools] = useState<Record<number, ToolActivity[]>>({});
   const [agentStatuses, setAgentStatuses] = useState<Record<number, string>>({});
   const [agentAwaitingInput, setAgentAwaitingInput] = useState<Record<number, boolean>>({});
@@ -198,21 +139,11 @@ export function useExtensionMessages(
   >({});
   const [subagentCharacters, setSubagentCharacters] = useState<SubagentCharacter[]>([]);
   const [layoutReady, setLayoutReady] = useState(false);
-  const [layoutWasReset, setLayoutWasReset] = useState(false);
-  const [loadedAssets, setLoadedAssets] = useState<
-    { catalog: FurnitureAsset[]; sprites: Record<string, string[][]> } | undefined
-  >();
   const [directories, setDirectories] = useState<Directory[]>([]);
   const [directoryRejection, setDirectoryRejection] = useState<DirectoryRejection | null>(null);
   const [directorySaved, setDirectorySaved] = useState<DirectorySaved | null>(null);
   const [directorySuggestions, setDirectorySuggestions] = useState<string[]>([]);
-  const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
-  const [externalAssetDirectories, setExternalAssetDirectories] = useState<string[]>([]);
-  const [lastSeenVersion, setLastSeenVersion] = useState('');
-  const [extensionVersion, setExtensionVersion] = useState('');
   const [watchAllSessions, setWatchAllSessions] = useState(false);
-  const [alwaysShowLabels, setAlwaysShowLabels] = useState(false);
-  const [ghostHeadlessAgents, setGhostHeadlessAgentsState] = useState(false);
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
   const [hooksStatusSeq, setHooksStatusSeq] = useState<Record<string, number>>({});
@@ -223,8 +154,6 @@ export function useExtensionMessages(
   const [consentQueue, setConsentQueue] = useState<HooksConsentRequest[]>([]);
   const consentRequest = consentQueue[0] ?? null;
   const [claudeStatus, setClaudeStatus] = useState<ClaudeStatus | null>(null);
-  const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
-  const [showAreas, setShowAreas] = useState(false);
   const [bypassPermissions, setBypassPermissions] = useState(false);
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   // Never sent under VS Code, so it stays false there.
@@ -236,17 +165,6 @@ export function useExtensionMessages(
   /** Agent ids with a live PTY, in the order their terminals opened. */
   const [terminalAgentIds, setTerminalAgentIds] = useState<number[]>([]);
 
-  // The renderer keeps its own module-level copy (read every rAF frame), so both
-  // sources of truth move together — the persisted value on settingsLoaded and
-  // the user's click in Settings.
-  const applyGhostHeadlessAgents = useCallback((enabled: boolean) => {
-    setGhostHeadlessAgentsState(enabled);
-    setRendererGhostHeadlessAgents(enabled);
-  }, []);
-
-  // Track whether initial layout has been loaded (ref to avoid re-render)
-  const layoutReadyRef = useRef(false);
-
   // Live background spawn tools per agent (runInBackground agentToolStart, or a
   // lazily-created watched sub). Their sub-characters outlive the parent's turn:
   // agentToolsClear must NOT remove them — despawning and re-creating moved the
@@ -254,20 +172,9 @@ export function useExtensionMessages(
   const backgroundParentToolIdsRef = useRef<Record<number, Set<string>>>({});
 
   useEffect(() => {
-    // Buffer agents from existingAgents until layout is loaded
-    let pendingAgents: PendingAgent[] = [];
-
-    // Accumulate distinct directoryNames seen across agents (never removed during the
-    // session): the source for the Areas Directory-mapping dropdown, so a Directory stays
-    // editable even after its agents close.
-    const noteDirectoryName = (name?: string) => {
-      if (!name) return;
-      setAgentDirectoryNames((prev) => (prev.includes(name) ? prev : [...prev, name]));
-    };
-
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const handler = (msg: any) => {
-      const os = getOfficeState();
+      const os = getRegistry();
 
       if (msg.type === 'providerCapabilities') {
         setProviderCapabilities({
@@ -302,35 +209,9 @@ export function useExtensionMessages(
         return;
       }
 
-      if (msg.type === 'layoutLoaded') {
-        // Skip external layout updates while editor has unsaved changes
-        if (layoutReadyRef.current && isEditDirty?.()) {
-          console.log('[Webview] Skipping external layout update — editor has unsaved changes');
-          return;
-        }
-        const rawLayout = msg.layout as OfficeLayout | null;
-        const layout = rawLayout && rawLayout.version === 1 ? migrateLayoutColors(rawLayout) : null;
-        if (layout) {
-          os.rebuildFromLayout(layout);
-          onLayoutLoaded?.(layout);
-        } else {
-          // Default layout — snapshot whatever OfficeState built
-          onLayoutLoaded?.(os.getLayout());
-        }
-        // Add buffered agents now that layout (and seats) are correct
-        for (const p of pendingAgents) {
-          os.addAgent(p.id, p.palette, p.hueShift, p.seatId, true, p.directoryName);
-          if (p.isHeadless) os.setHeadless(p.id, true);
-        }
-        pendingAgents = [];
-        layoutReadyRef.current = true;
+      if (msg.type === 'officeReady') {
+        // Sent right after existingAgents: every agent the server has is in.
         setLayoutReady(true);
-        if (msg.wasReset) {
-          setLayoutWasReset(true);
-        }
-        if (os.characters.size > 0) {
-          saveAgentSeats(os);
-        }
       } else if (msg.type === 'agentCreated') {
         const id = msg.id as number;
         const directoryName = msg.directoryName as string | undefined;
@@ -339,27 +220,11 @@ export function useExtensionMessages(
         const teammateParentId = msg.parentAgentId as number | undefined;
         const teamName = msg.teamName as string | undefined;
         setAgents((prev) => (prev.includes(id) ? prev : [...prev, id]));
-        // Don't auto-select teammates (keep focus on lead)
-        if (!isTeammate) {
-          setSelectedAgent(id);
-        }
         if (isTeammate && teammateParentId !== undefined) {
-          // Teammate: inherit parent's palette and workspace directoryName (teammate runs
-          // in the same workspace as the lead). Name shown via agentName (teamRoleLabel).
-          // Seat them at the free seat closest to the lead so the team clusters.
+          // Teammate: the lead's colour and directory (it runs in the lead's
+          // workspace). Its name shows via agentName (teamRoleLabel).
           const parentCh = os.characters.get(teammateParentId);
-          const palette = parentCh ? parentCh.palette : undefined;
-          const hueShift = parentCh ? parentCh.hueShift : undefined;
-          os.addAgent(
-            id,
-            palette,
-            hueShift,
-            undefined,
-            undefined,
-            parentCh?.directoryName,
-            teammateParentId,
-          );
-          noteDirectoryName(parentCh?.directoryName);
+          os.addAgent(id, parentCh?.palette, parentCh?.hueShift, parentCh?.directoryName);
           // Set team metadata on the character
           const ch = os.characters.get(id);
           if (ch) {
@@ -370,17 +235,14 @@ export function useExtensionMessages(
         } else {
           const palette = msg.palette as number | undefined;
           const hueShift = msg.hueShift as number | undefined;
-          os.addAgent(id, palette, hueShift, undefined, undefined, directoryName);
-          noteDirectoryName(directoryName);
+          os.addAgent(id, palette, hueShift, directoryName);
           if (isHeadlessAgent(msg.isExternal as boolean | undefined)) {
             os.setHeadless(id, true);
           }
         }
-        saveAgentSeats(os);
       } else if (msg.type === 'agentClosed') {
         const id = msg.id as number;
         setAgents((prev) => prev.filter((a) => a !== id));
-        setSelectedAgent((prev) => (prev === id ? null : prev));
         // Drop the drawer tab too. terminalSessionClosed normally does this, but
         // an agent can be removed without its PTY ever reporting an exit (e.g.
         // stale cleanup), and a tab for a gone agent would attach to nothing.
@@ -397,30 +259,16 @@ export function useExtensionMessages(
         os.removeAgent(id);
       } else if (msg.type === 'existingAgents') {
         const incoming = msg.agents as number[];
-        const meta = (msg.agentMeta || {}) as Record<number, ExistingAgentMeta>;
+        const meta = (msg.agentMeta || {}) as Record<
+          number,
+          { palette?: number; hueShift?: number }
+        >;
         const directoryNames = (msg.directoryNames || {}) as Record<number, string>;
         const externalAgents = (msg.externalAgents || {}) as Record<number, boolean>;
-        const headlessAgents: Record<number, boolean> = {};
         for (const id of incoming) {
-          noteDirectoryName(directoryNames[id]);
-          if (isHeadlessAgent(externalAgents[id])) headlessAgents[id] = true;
-        }
-        // Order-independent restore: add agents now if the layout (and its seats)
-        // is already built, otherwise buffer them for the next layoutLoaded.
-        // Depending on layoutLoaded always arriving last stranded restored agents
-        // on surfaces that send layout first (issue #334).
-        if (
-          reconcileExistingAgents(
-            os,
-            incoming,
-            meta,
-            directoryNames,
-            layoutReadyRef.current,
-            pendingAgents,
-            headlessAgents,
-          )
-        ) {
-          saveAgentSeats(os);
+          if (os.characters.has(id)) continue;
+          os.addAgent(id, meta[id]?.palette, meta[id]?.hueShift, directoryNames[id]);
+          if (isHeadlessAgent(externalAgents[id])) os.setHeadless(id, true);
         }
         setAgents((prev) => {
           const ids = new Set(prev);
@@ -542,9 +390,6 @@ export function useExtensionMessages(
         }
         os.setAgentTool(id, null);
         os.clearPermissionBubble(id);
-      } else if (msg.type === 'agentSelected') {
-        const id = msg.id as number;
-        setSelectedAgent(id);
       } else if (msg.type === 'agentStatus') {
         const id = msg.id as number;
         const status = msg.status as string;
@@ -661,11 +506,6 @@ export function useExtensionMessages(
             },
           };
         });
-      } else if (msg.type === 'subagentFileLink') {
-        // A member read a file its sibling wrote: the graph draws the pass.
-        const from = os.getSubagentId(msg.id, msg.fromParentToolId as string);
-        const to = os.getSubagentId(msg.id, msg.toParentToolId as string);
-        if (from !== null && to !== null) addFileLink(from, to, msg.fileName as string);
       } else if (msg.type === 'subagentClear') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
@@ -687,47 +527,6 @@ export function useExtensionMessages(
         setSubagentCharacters((prev) =>
           prev.filter((s) => !(s.parentAgentId === id && s.parentToolId === parentToolId)),
         );
-      } else if (msg.type === 'characterSpritesLoaded') {
-        const characters = msg.characters as Array<{
-          down: string[][][];
-          up: string[][][];
-          right: string[][][];
-        }>;
-        console.log(`[Webview] Received ${characters.length} pre-colored character sprites`);
-        setCharacterTemplates(characters);
-      } else if (msg.type === 'petSpritesLoaded') {
-        const pets = msg.pets;
-        if (!Array.isArray(pets)) {
-          return;
-        }
-        const petNames = Array.isArray(msg.petNames) ? (msg.petNames as string[]) : undefined;
-        console.log(`[Webview] Received ${pets.length} pet sprites`);
-        setPetTemplates(
-          pets as Array<{
-            walkDown: string[][][];
-            idleDown: string[][][];
-            walkUp: string[][][];
-            idleUp: string[][][];
-            walkRight: string[][][];
-          }>,
-          petNames,
-        );
-      } else if (msg.type === 'floorTilesLoaded') {
-        const sprites = msg.sprites as string[][][];
-        console.log(`[Webview] Received ${sprites.length} floor tile patterns`);
-        setFloorSprites(sprites);
-      } else if (msg.type === 'wallTilesLoaded') {
-        const sets = msg.sets as string[][][][];
-        console.log(`[Webview] Received ${sets.length} wall tile set(s)`);
-        setWallSprites(sets);
-      } else if (msg.type === 'carpetTilesLoaded') {
-        const sets = msg.sets as string[][][][];
-        console.log(`[Webview] Received ${sets.length} carpet variant(s)`);
-        setCarpetSprites(sets);
-      } else if (msg.type === 'areaMappingsLoaded') {
-        const mappings = (msg.mappings ?? {}) as Record<string, string[]>;
-        setAreaMappings(mappings);
-        os.setAreaMappings(mappings);
       } else if (msg.type === 'directoriesLoaded') {
         const directories = msg.directories as Directory[];
         setDirectories(directories);
@@ -752,35 +551,17 @@ export function useExtensionMessages(
         if (typeof msg.watchAllSessions === 'boolean') {
           setWatchAllSessions(msg.watchAllSessions as boolean);
         }
-        if (typeof msg.alwaysShowLabels === 'boolean') {
-          setAlwaysShowLabels(msg.alwaysShowLabels as boolean);
-        }
-        if (typeof msg.ghostHeadlessAgents === 'boolean') {
-          applyGhostHeadlessAgents(msg.ghostHeadlessAgents as boolean);
-        }
         if (typeof msg.hooksEnabled === 'boolean') {
           setHooksEnabled(msg.hooksEnabled as boolean);
         }
         if (typeof msg.hooksInfoShown === 'boolean') {
           setHooksInfoShown(msg.hooksInfoShown as boolean);
         }
-        if (typeof msg.showAreas === 'boolean') {
-          setShowAreas(msg.showAreas as boolean);
-        }
         if (typeof msg.bypassPermissions === 'boolean') {
           setBypassPermissions(msg.bypassPermissions as boolean);
         }
         if (typeof msg.showHostDirectories === 'boolean') {
           setShowHostDirectories(msg.showHostDirectories as boolean);
-        }
-        if (Array.isArray(msg.externalAssetDirectories)) {
-          setExternalAssetDirectories(msg.externalAssetDirectories as string[]);
-        }
-        if (typeof msg.lastSeenVersion === 'string') {
-          setLastSeenVersion(msg.lastSeenVersion as string);
-        }
-        if (typeof msg.extensionVersion === 'string') {
-          setExtensionVersion(msg.extensionVersion as string);
         }
       } else if (msg.type === 'bypassPermissionsUpdated') {
         // Another office (or this one) changed the host's posture: every launch
@@ -821,21 +602,6 @@ export function useExtensionMessages(
             return next;
           });
         }
-      } else if (msg.type === 'externalAssetDirectoriesUpdated') {
-        if (Array.isArray(msg.dirs)) {
-          setExternalAssetDirectories(msg.dirs as string[]);
-        }
-      } else if (msg.type === 'furnitureAssetsLoaded') {
-        try {
-          const catalog = msg.catalog as FurnitureAsset[];
-          const sprites = msg.sprites as Record<string, string[][]>;
-          console.log(`📦 Webview: Loaded ${catalog.length} furniture assets`);
-          // Build dynamic catalog immediately so getCatalogEntry() works when layoutLoaded arrives next
-          buildDynamicCatalog({ catalog, sprites });
-          setLoadedAssets({ catalog, sprites });
-        } catch (err) {
-          console.error(`❌ Webview: Error processing furnitureAssetsLoaded:`, err);
-        }
       } else if (msg.type === 'agentTeamInfo') {
         const id = msg.id as number;
         os.setTeamInfo(
@@ -868,15 +634,14 @@ export function useExtensionMessages(
     const unsubscribe = transport.onMessage(handler);
     transport.send({ type: 'webviewReady' });
     return unsubscribe;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getOfficeState]);
+  }, [getRegistry]);
 
   // Idle sub-agent characters between their turns: when every tracked tool row
   // for a sub is done, stop its typing animation (a later subagentToolStart
   // reactivates it). Watched background sub-agents get a synthesized done for
   // each live tool at their turn end, so they sit idle instead of typing forever.
   useEffect(() => {
-    const os = getOfficeState();
+    const os = getRegistry();
     for (const sub of subagentCharacters) {
       const rows = subagentTools[sub.parentAgentId]?.[sub.parentToolId];
       if (rows && rows.length > 0 && rows.every((t) => t.done)) {
@@ -884,11 +649,10 @@ export function useExtensionMessages(
         os.setAgentActive(sub.id, false);
       }
     }
-  }, [subagentTools, subagentCharacters, getOfficeState]);
+  }, [subagentTools, subagentCharacters, getRegistry]);
 
   return {
     agents,
-    selectedAgent,
     agentTools,
     agentStatuses,
     agentAwaitingInput,
@@ -896,21 +660,12 @@ export function useExtensionMessages(
     subagentTools,
     subagentCharacters,
     layoutReady,
-    layoutWasReset,
-    loadedAssets,
     directories,
     directoryRejection,
     directorySaved,
     directorySuggestions,
-    agentDirectoryNames,
-    externalAssetDirectories,
-    lastSeenVersion,
-    extensionVersion,
     watchAllSessions,
     setWatchAllSessions,
-    alwaysShowLabels,
-    ghostHeadlessAgents,
-    setGhostHeadlessAgents: applyGhostHeadlessAgents,
     hooksEnabled,
     hooksInstalled,
     hooksStatusSeq,
@@ -929,10 +684,6 @@ export function useExtensionMessages(
         ),
       [],
     ),
-    areaMappings,
-    setAreaMappings,
-    showAreas,
-    setShowAreas,
     bypassPermissions,
     setBypassPermissions,
     showHostDirectories,

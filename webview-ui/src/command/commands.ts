@@ -16,7 +16,6 @@ export interface PaletteCommand {
 export interface PaletteActions {
   onOpenAgent: (id: number) => void;
   onNewAgent: () => void;
-  onSetView: (view: 'nucleo' | 'tablero' | 'grafo' | 'control') => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onBroadcast: () => void;
@@ -32,8 +31,6 @@ export function buildCommands(
   views: readonly AgentView[],
   actions: PaletteActions,
   focused: boolean,
-  /** The workspace an agent is in (its name joins the hint and the search). */
-  spaceOf: (view: AgentView) => string | undefined = () => undefined,
 ): PaletteCommand[] {
   const agents = [...views]
     .sort(
@@ -43,11 +40,9 @@ export function buildCommands(
     .map<PaletteCommand>((v) => ({
       id: `agente-${v.id}`,
       label: `Ir a ${v.name}`,
-      hint: [v.statusText, spaceOf(v)].filter(Boolean).join(' · '),
+      hint: v.statusText,
       icon: v.kind === 'needs' ? 'priority_high' : 'smart_toy',
-      keywords: [v.folder, v.ticket, v.branch, spaceOf(v), 'agente terminal']
-        .filter(Boolean)
-        .join(' '),
+      keywords: [v.folder, v.ticket, v.branch, 'agente terminal'].filter(Boolean).join(' '),
       run: () => actions.onOpenAgent(v.id),
     }));
   const office: PaletteCommand[] = [
@@ -57,27 +52,6 @@ export function buildCommands(
       icon: 'add',
       keywords: 'crear lanzar',
       run: actions.onNewAgent,
-    },
-    {
-      id: 'nucleo',
-      label: 'Ver Núcleo',
-      icon: 'blur_on',
-      keywords: 'nucleo jarvis inicio te toca pendientes en marcha',
-      run: () => actions.onSetView('nucleo'),
-    },
-    {
-      id: 'tablero',
-      label: 'Ver tablero',
-      icon: 'view_kanban',
-      run: () => actions.onSetView('tablero'),
-    },
-    { id: 'grafo', label: 'Ver grafo', icon: 'hub', run: () => actions.onSetView('grafo') },
-    {
-      id: 'control',
-      label: 'Ver el asistente',
-      icon: 'forum',
-      keywords: 'asistente control decidir pendientes agenda jarvis',
-      run: () => actions.onSetView('control'),
     },
     {
       id: 'historial',

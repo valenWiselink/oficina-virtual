@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -106,9 +106,6 @@ test('production build stays accessible from a fixed subpath', async () => {
       await assertUrlOk(url);
     }
 
-    await assertUrlOk(`${origin}/sub/assets/asset-index.json`);
-    await assertUrlOk(`${origin}/sub/assets/furniture-catalog.json`);
-
     // The web-app manifest is copied verbatim from public/, so its icon URLs
     // must resolve relative to the manifest itself — a root-absolute src
     // 404s once the app is mounted under a subpath.
@@ -120,13 +117,6 @@ test('production build stays accessible from a fixed subpath', async () => {
     for (const icon of manifest.icons) {
       await assertUrlOk(new URL(icon.src, manifestUrl).toString());
     }
-
-    const assetsDir = path.join(outDir, 'assets');
-    const staticAssets = readdirSync(assetsDir).filter((entry) => entry.endsWith('.json'));
-    assert.ok(
-      staticAssets.includes('asset-index.json'),
-      'expected asset-index.json in build output',
-    );
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),

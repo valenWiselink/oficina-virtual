@@ -1,19 +1,15 @@
-import { inWorkspace, type Placeable, type WorkspaceState } from '../workspaces/workspaceRules.js';
-
 /**
- * Supervisors: which agents a supervisor looks after. A workspace's team is
- * worked out here (workspaces live in the browser) and sent to the office;
- * "elegidos" is the list picked in the dialog; "todos" the office works out.
- * Pure, so it is tested without a DOM.
+ * Supervisors: which agents a supervisor looks after. "Elegidos" is the list
+ * picked in the dialog; "todos" the office works out. (A supervisor of a
+ * workspace, from before workspaces went on 2026-12-08, keeps its team on the
+ * server and shows here as "elegidos".) Pure, so it is tested without a DOM.
  */
-export type SupervisionScope =
-  | { kind: 'none' }
-  | { kind: 'workspace'; workspaceId: string; name: string }
-  | { kind: 'agents' }
-  | { kind: 'all' };
+export type SupervisionScope = { kind: 'none' } | { kind: 'agents' } | { kind: 'all' };
 
-export interface TeamCandidate extends Placeable {
+export interface TeamCandidate {
   id: number;
+  /** The folder it works in (shown beside its name). */
+  dir?: string;
   /** Its session id when known (what the office keys teams by). */
   key: string;
   supervision?: { kind: string };
@@ -42,23 +38,4 @@ export function teamCandidates<T extends TeamCandidate>(
   supervisorId: number,
 ): T[] {
   return agents.filter((a) => a.id !== supervisorId && !isSupervisor(a) && SESSION_ID.test(a.key));
-}
-
-/** The session ids of a workspace's team, sorted (so changes compare easily). */
-export function workspaceTeam<T extends TeamCandidate>(
-  agents: readonly T[],
-  supervisorId: number,
-  state: WorkspaceState,
-  workspaceId: string,
-): string[] {
-  return inWorkspace(teamCandidates(agents, supervisorId), state, workspaceId)
-    .map((a) => a.key)
-    .sort();
-}
-
-/** Same members, in any order. */
-export function sameTeam(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const set = new Set(a);
-  return b.every((k) => set.has(k));
 }

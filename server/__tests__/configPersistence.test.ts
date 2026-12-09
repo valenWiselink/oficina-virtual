@@ -9,8 +9,8 @@ import {
   getHooksConsent,
   getHooksEnabled,
   grantHooksConsent,
-  parseAreaMappings,
   parseUserDirectories,
+  pruneDeadConfig,
   readConfig,
   recordHooksDecline,
   resetHooksConfig,
@@ -18,7 +18,7 @@ import {
   writeConfig,
 } from '../src/configPersistence.js';
 
-describe('configPersistence: areas', () => {
+describe('configPersistence', () => {
   let tempHome: string;
   let originalHome: string | undefined;
 
@@ -36,66 +36,6 @@ describe('configPersistence: areas', () => {
     }
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
-
-  // ── parseAreaMappings ────────────────────────────────────────
-
-  describe('parseAreaMappings', () => {
-    it('returns empty object for non-object input (null, undefined, primitives)', () => {
-      expect(parseAreaMappings(null)).toEqual({});
-      expect(parseAreaMappings(undefined)).toEqual({});
-      expect(parseAreaMappings(42)).toEqual({});
-      expect(parseAreaMappings('foo')).toEqual({});
-      expect(parseAreaMappings(true)).toEqual({});
-    });
-
-    it('accepts a valid Record<string, string[]>', () => {
-      const input = {
-        frontend: ['Engineering'],
-        'design-system': ['Engineering', 'Design'],
-      };
-      expect(parseAreaMappings(input)).toEqual(input);
-    });
-
-    it('drops entries whose value is not an array', () => {
-      const input = {
-        frontend: ['Engineering'],
-        bad: 'not-an-array',
-        worse: { nested: 'object' },
-        broken: 42,
-      };
-      expect(parseAreaMappings(input)).toEqual({ frontend: ['Engineering'] });
-    });
-
-    it('filters non-string entries inside the array', () => {
-      const input = {
-        frontend: ['Engineering', 42, null, 'Platform', { x: 1 }],
-      };
-      expect(parseAreaMappings(input)).toEqual({
-        frontend: ['Engineering', 'Platform'],
-      });
-    });
-
-    it('handles a mixed valid/malformed payload by retaining only the valid keys', () => {
-      const input = {
-        frontend: ['Engineering'],
-        backend: ['Platform', 'SRE'],
-        bogus_value: 12345,
-        bogus_array: ['ok', false, 'also-ok'],
-      };
-      expect(parseAreaMappings(input)).toEqual({
-        frontend: ['Engineering'],
-        backend: ['Platform', 'SRE'],
-        bogus_array: ['ok', 'also-ok'],
-      });
-    });
-
-    it('preserves empty arrays as a deliberate "directory has no preferred area" signal', () => {
-      const input = { frontend: [] };
-      expect(parseAreaMappings(input)).toEqual({ frontend: [] });
-    });
-  });
-
-  // ── per-provider hooks consent + preference ──────────────────
 
   describe('hooksConsent / hooksEnabled maps', () => {
     it('defaults to unanswered/enabled when the config file is missing or predates the maps', () => {
@@ -220,51 +160,99 @@ describe('configPersistence: areas', () => {
 
   // ── readConfig / writeConfig round-trip ──────────────────────
 
-  describe('readConfig + writeConfig round-trip for area settings', () => {
-    it('returns defaults (showAreas=false, areaMappings={}) when no config file exists', () => {
-      const cfg = readConfig();
-      expect(cfg.vscode.showAreas).toBe(false);
-      expect(cfg.vscode.areaMappings).toEqual({});
-      expect(cfg.standalone.showAreas).toBe(false);
-      expect(cfg.standalone.areaMappings).toEqual({});
+  describe('the drawn office leaves config.json once', () => {
+    const file = () => path.join(tempHome, '.pixel-agents', 'config.json');
+    const write = (cfg: unknown) => {
+      fs.mkdirSync(path.dirname(file()), { recursive: true });
+      fs.writeFileSync(file(), JSON.stringify(cfg, null, 2));
+    };
+    // Shaped like a real office's config.json before the cleanup.
+    const before = {
+      vscode: {
+        soundEnabled: true,
+        lastSeenVersion: '',
+        alwaysShowLabels: true,
+        showAreas: false,
+        areaMappings: {},
+      },
+      standalone: {
+        soundEnabled: false,
+        lastSeenVersion: '1.3',
+        alwaysShowLabels: true,
+        ghostHeadlessAgents: false,
+        watchAllSessions: true,
+        hooksInfoShown: true,
+        showAreas: true,
+        areaMappings: { development: ['Sala de juntas'] },
+        bypassPermissions: true,
+        showHostDirectories: false,
+        backgroundAgents: true,
+        spanishTerminal: true,
+      },
+      externalAssetDirectories: ['C:/sprites'],
+      hooksConsent: { claude: 'granted' },
+      hooksEnabled: { claude: true },
+      directories: [{ name: 'development', path: 'F:/proyectos/development' }],
+    };
+
+    it('keeps a copy as it was, then keeps only what the office reads', () => {
+      write(before);
+      const raw = fs.readFileSync(file(), 'utf-8');
+
+      expect(pruneDeadConfig()).toBe(true);
+
+      expect(fs.readFileSync(file() + '.antes-de-limpiar', 'utf-8')).toBe(raw);
+      const after = JSON.parse(fs.readFileSync(file(), 'utf-8')) as Record<
+        string,
+        Record<string, unknown>
+      >;
+      expect(after.externalAssetDirectories).toBeUndefined();
+      for (const k of [
+        'lastSeenVersion',
+        'alwaysShowLabels',
+        'ghostHeadlessAgents',
+        'showAreas',
+        'areaMappings',
+      ]) {
+        expect(after.standalone[k]).toBeUndefined();
+        expect(after.vscode[k]).toBeUndefined();
+      }
+      // What the office still uses is untouched.
+      expect(after.standalone).toMatchObject({
+        soundEnabled: false,
+        watchAllSessions: true,
+        bypassPermissions: true,
+        spanishTerminal: true,
+      });
+      expect(after.hooksConsent).toEqual({ claude: 'granted' });
+      expect(after.directories).toEqual(before.directories);
     });
 
-    it('round-trips showAreas + areaMappings per-namespace independently', () => {
-      const cfg = readConfig();
-      cfg.vscode.showAreas = true;
-      cfg.vscode.areaMappings = { frontend: ['Engineering'] };
-      cfg.standalone.showAreas = false;
-      cfg.standalone.areaMappings = { backend: ['Platform'] };
-      writeConfig(cfg);
+    it('does nothing to a clean file, and never overwrites the first copy', () => {
+      write(before);
+      pruneDeadConfig();
+      const firstCopy = fs.readFileSync(file() + '.antes-de-limpiar', 'utf-8');
+      const clean = fs.readFileSync(file(), 'utf-8');
 
-      const reloaded = readConfig();
-      expect(reloaded.vscode.showAreas).toBe(true);
-      expect(reloaded.vscode.areaMappings).toEqual({ frontend: ['Engineering'] });
-      expect(reloaded.standalone.showAreas).toBe(false);
-      expect(reloaded.standalone.areaMappings).toEqual({ backend: ['Platform'] });
+      expect(pruneDeadConfig()).toBe(false);
+      expect(fs.readFileSync(file(), 'utf-8')).toBe(clean);
+
+      // An older office wrote a dead key again: pruned, first copy kept.
+      write({ ...JSON.parse(clean), externalAssetDirectories: [] });
+      expect(pruneDeadConfig()).toBe(true);
+      expect(fs.readFileSync(file() + '.antes-de-limpiar', 'utf-8')).toBe(firstCopy);
     });
 
-    it('coerces a hand-edited config.json with malformed areaMappings into defaults', () => {
-      const configDir = path.join(tempHome, '.pixel-agents');
-      fs.mkdirSync(configDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(configDir, 'config.json'),
-        JSON.stringify({
-          vscode: { showAreas: 'yes please', areaMappings: 'not-an-object' },
-          standalone: { showAreas: true, areaMappings: { frontend: 'broken' } },
-        }),
-        'utf-8',
-      );
-
-      const cfg = readConfig();
-      // showAreas: 'yes please' is not a boolean → default false
-      expect(cfg.vscode.showAreas).toBe(false);
-      expect(cfg.vscode.areaMappings).toEqual({});
-      // showAreas: true is valid; areaMappings.frontend: 'broken' is not an array → dropped
-      expect(cfg.standalone.showAreas).toBe(true);
-      expect(cfg.standalone.areaMappings).toEqual({});
+    it('leaves a missing or unreadable file alone', () => {
+      expect(pruneDeadConfig()).toBe(false);
+      fs.mkdirSync(path.dirname(file()), { recursive: true });
+      fs.writeFileSync(file(), '{ roto');
+      expect(pruneDeadConfig()).toBe(false);
+      expect(fs.readFileSync(file(), 'utf-8')).toBe('{ roto');
     });
+  });
 
+  describe('readConfig + writeConfig round-trip', () => {
     it('defaults bypassPermissions off and coerces a non-boolean back to it', () => {
       expect(readConfig().standalone.bypassPermissions).toBe(false);
 
@@ -333,16 +321,6 @@ describe('configPersistence: areas', () => {
       expect(parseUserDirectories([{ name: 'x', path: '/tmp' }])).toEqual([
         { name: 'x', path: '/tmp' },
       ]);
-    });
-
-    it('keeps namespaces isolated when only one writes mappings', () => {
-      const cfg = readConfig();
-      cfg.vscode.areaMappings = { frontend: ['Engineering'] };
-      writeConfig(cfg);
-
-      const reloaded = readConfig();
-      expect(reloaded.vscode.areaMappings).toEqual({ frontend: ['Engineering'] });
-      expect(reloaded.standalone.areaMappings).toEqual({});
     });
   });
 });

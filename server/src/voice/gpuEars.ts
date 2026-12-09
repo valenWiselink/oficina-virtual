@@ -3,6 +3,9 @@
  * the same text as the full model and over twice as fast on a GTX 1660 Ti),
  * Spanish, an initial prompt with «Jarvis» and the agents' nicknames, and
  * voice detection (Silero) so silence is never written down.
+ * Started when you press the microphone (the page says so as it starts
+ * recording, so it is up for the first phrase) and stopped after
+ * IDLE_STOP_MS without dictation: 300+ MB of memory only while it is used.
  * Installed by itself the first time you dictate: whisper.cpp's CUDA build
  * and the model (~1.5 GB) go to the roomiest drive that is not the system's
  * (OFICINA_OIDO_DIR moves it). It runs as a whisper-server on 127.0.0.1.
@@ -11,6 +14,7 @@
  */
 
 import { type ChildProcess, execFile, spawn } from 'child_process';
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -37,6 +41,9 @@ const MIN_FREE_BYTES = 4 * 1024 ** 3;
 const SHORT_SECONDS = 13;
 const SHORT_AUDIO_CTX = 768;
 const SAMPLE_RATE = 16_000;
+/** Without dictation this long, the whisper-server stops (it comes back
+ *  with the next press of the microphone). */
+const IDLE_STOP_MS = 10 * 60_000;
 /** Tries (install + start) before giving up until the office restarts. */
 const TRIES_MAX = 3;
 
@@ -136,6 +143,27 @@ async function download(url: string, dest: string, bytes?: number): Promise<void
   fs.renameSync(part, dest);
 }
 
+/**
+ * This office's own pid file. The folder is shared by every office on the
+ * PC (the roomiest drive), and a test office reading the real one's pid as
+ * its own leftover killed the real whisper-server (2026-12-08): the name
+ * carries the office's home, so an office only ever finds the file it wrote.
+ * The old shared `whisper-server.pid` is never read.
+ */
+export function pidFileName(home = os.homedir()): string {
+  const owner = createHash('sha1')
+    // Trailing separators and case never make another office (on any OS).
+    .update(
+      path
+        .resolve(home)
+        .replace(/[\\/]+$/, '')
+        .toLowerCase(),
+    )
+    .digest('hex')
+    .slice(0, 12);
+  return `whisper-server.${owner}.pid`;
+}
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
@@ -152,6 +180,25 @@ export class GpuEars {
   private child: ChildProcess | undefined;
   private port = 0;
   private tries = 0;
+  private idleTimer: NodeJS.Timeout | undefined;
+
+  /** The microphone was pressed: get it up while you talk. */
+  warm(): void {
+    this.touch();
+    void this.prepare();
+  }
+
+  /** Dictation happened: stop it only after IDLE_STOP_MS of silence. */
+  private touch(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = undefined;
+      if (this.status !== 'ready') return;
+      log('sin dictado hace un rato: lo apago hasta el próximo micrófono');
+      this.stop();
+    }, IDLE_STOP_MS);
+    this.idleTimer.unref?.();
+  }
   private preparing: Promise<void> | undefined;
 
   private paths() {
@@ -164,7 +211,7 @@ export class GpuEars {
       model: path.join(dir, MODEL_FILE),
       vad: path.join(dir, VAD_FILE),
       done: path.join(dir, 'listo.json'),
-      pid: path.join(dir, 'whisper-server.pid'),
+      pid: path.join(dir, pidFileName()),
     };
   }
 
@@ -288,6 +335,7 @@ export class GpuEars {
 
   /** What you said, or undefined when it could not (the page does it then). */
   async hear(pcm: Buffer, prompt: string): Promise<string | undefined> {
+    this.touch();
     if (this.status !== 'ready') {
       void this.prepare();
       return undefined;
@@ -315,6 +363,8 @@ export class GpuEars {
   }
 
   stop(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
     const child = this.child;
     this.child = undefined;
     child?.kill();

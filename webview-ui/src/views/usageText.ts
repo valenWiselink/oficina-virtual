@@ -66,16 +66,3 @@ export function usageDetail(usage: {
     .filter(Boolean)
     .join(' · ');
 }
-
-const EFFORT_WORDS: Record<string, string> = {
-  low: 'esfuerzo bajo',
-  medium: 'esfuerzo medio',
-  high: 'esfuerzo alto',
-  xhigh: 'esfuerzo muy alto',
-  max: 'esfuerzo máximo',
-};
-
-/** "high" → "esfuerzo alto"; nothing for an effort it doesn't know. */
-export function effortLabel(effort: string | undefined): string | undefined {
-  return effort ? EFFORT_WORDS[effort.trim().toLowerCase()] : undefined;
-}

@@ -34,22 +34,20 @@ describe('FileStateAdapter', () => {
     const adapter = new FileStateAdapter({ namespace: 'standalone' });
     expect(adapter.getSetting('pixel-agents.soundEnabled', false)).toBe(true);
     expect(adapter.getSetting('pixel-agents.watchAllSessions', true)).toBe(false);
-    expect(adapter.getSetting('pixel-agents.lastSeenVersion', 'x')).toBe('');
+    expect(adapter.getSetting('pixel-agents.spanishTerminal', false)).toBe(true);
   });
 
   it('round-trips each namespaced setting key (hooksEnabled moved to the per-provider map)', () => {
     const adapter = new FileStateAdapter({ namespace: 'standalone' });
 
     adapter.setSetting('pixel-agents.soundEnabled', false);
-    adapter.setSetting('pixel-agents.lastSeenVersion', '1.3');
-    adapter.setSetting('pixel-agents.alwaysShowLabels', true);
+    adapter.setSetting('pixel-agents.spanishTerminal', false);
     adapter.setSetting('pixel-agents.watchAllSessions', true);
     adapter.setSetting('pixel-agents.hooksInfoShown', true);
     adapter.setSetting('pixel-agents.bypassPermissions', true);
 
     expect(adapter.getSetting('pixel-agents.soundEnabled', true)).toBe(false);
-    expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.3');
-    expect(adapter.getSetting('pixel-agents.alwaysShowLabels', false)).toBe(true);
+    expect(adapter.getSetting('pixel-agents.spanishTerminal', true)).toBe(false);
     expect(adapter.getSetting('pixel-agents.watchAllSessions', false)).toBe(true);
     expect(adapter.getSetting('pixel-agents.hooksInfoShown', false)).toBe(true);
 
@@ -106,8 +104,8 @@ describe('FileStateAdapter', () => {
     const adapter = new FileStateAdapter({ namespace: 'standalone' });
     adapter.setSetting('pixel-agents.soundEnabled', false);
     expect(adapter.getSetting('soundEnabled', true)).toBe(false);
-    adapter.setSetting('lastSeenVersion', '1.0');
-    expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.0');
+    adapter.setSetting('bypassPermissions', true);
+    expect(adapter.getSetting('pixel-agents.bypassPermissions', false)).toBe(true);
   });
 
   it('persists settings under namespace in config.json with clean field names', () => {
@@ -120,12 +118,11 @@ describe('FileStateAdapter', () => {
     expect(parsed.standalone['pixel-agents.soundEnabled']).toBeUndefined();
   });
 
-  // ── Per-namespace state file (agents + seats) ───────────────
+  // ── Per-namespace state file (agents) ───────────────
 
   it('returns empty arrays/objects when state file does not exist', () => {
     const adapter = new FileStateAdapter({ namespace: 'standalone' });
     expect(adapter.loadAgents()).toEqual([]);
-    expect(adapter.loadSeats()).toEqual({});
   });
 
   it('round-trips agents to the namespace-specific state file', () => {
@@ -145,7 +142,7 @@ describe('FileStateAdapter', () => {
 
   it('writes state at ~/.pixel-agents/<namespace>-state.json', () => {
     const adapter = new FileStateAdapter({ namespace: 'vscode' });
-    adapter.saveSeats({ '1': { palette: 2, hueShift: 45 } });
+    adapter.saveAgents([]);
     const stateFile = path.join(tempHome, '.pixel-agents', 'vscode-state.json');
     expect(fs.existsSync(stateFile)).toBe(true);
   });
@@ -165,11 +162,14 @@ describe('FileStateAdapter', () => {
     expect(standalone.loadAgents()).toEqual(agentSa);
   });
 
-  it('preserves seats when saving agents (and vice versa)', () => {
+  it('keeps the seats an older office wrote when saving agents', () => {
+    const file = path.join(tempHome, '.pixel-agents', 'standalone-state.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ agents: [], seats: { '1': { palette: 3 } } }));
     const adapter = new FileStateAdapter({ namespace: 'standalone' });
-    adapter.saveSeats({ '1': { palette: 3 } });
     adapter.saveAgents([{ id: 1, terminalName: 'x', jsonlFile: '/x.jsonl', projectDir: '/tmp' }]);
-    expect(adapter.loadSeats()).toEqual({ '1': { palette: 3 } });
+    const saved = JSON.parse(fs.readFileSync(file, 'utf-8')) as { seats: unknown };
+    expect(saved.seats).toEqual({ '1': { palette: 3 } });
     expect(adapter.loadAgents()).toHaveLength(1);
   });
 });

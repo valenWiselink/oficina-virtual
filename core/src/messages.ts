@@ -11,8 +11,8 @@ export type ServerMessage =
   | ProviderCapabilities
   | AgentCreated
   | AgentClosed
-  | AgentSelected
   | ExistingAgents
+  | OfficeReady
   | AgentStatus
   | AgentToolStart
   | AgentToolDone
@@ -25,17 +25,9 @@ export type ServerMessage =
   | SubagentToolDone
   | SubagentClear
   | SubagentToolPermission
-  | SubagentFileLink
   | AgentTeamInfo
   | AgentContextUsage
   | AgentIdentity
-  | LayoutLoaded
-  | FurnitureAssetsLoaded
-  | CharacterSpritesLoaded
-  | PetSpritesLoaded
-  | FloorTilesLoaded
-  | WallTilesLoaded
-  | CarpetTilesLoaded
   | ServerHello
   | OfficeAccess
   | SettingsLoaded
@@ -54,8 +46,6 @@ export type ServerMessage =
   | ClaudeStatus
   | TeTocaRuleStatus
   | FolderPicked
-  | ExternalAssetDirectoriesUpdated
-  | AreaMappingsLoaded
   | DirectoriesLoaded
   | DirectorySaved
   | DirectoryRejected
@@ -107,23 +97,12 @@ export type ClientMessage =
   | SetAgentRun
   | SetSupervision
   | SupervisionTeam
-  | SaveAgentSeats
-  | SaveLayout
   | SetSoundEnabled
-  | SetLastSeenVersion
-  | SetAlwaysShowLabels
-  | SetGhostHeadlessAgents
   | SetHooksEnabled
   | HooksConsentResponse
   | SetHooksInfoShown
   | SetWatchAllSessions
-  | ExportLayout
-  | ImportLayout
   | OpenSessionsFolder
-  | AddExternalAssetDirectory
-  | RemoveExternalAssetDirectory
-  | SaveAreaMappings
-  | SetShowAreas
   | SetBypassPermissions
   | SetBackgroundAgents
   | SetSpanishTerminal
@@ -142,6 +121,7 @@ export type ClientMessage =
   | SetJarvisVoice
   | JarvisSay
   | JarvisHear
+  | JarvisEarsWarm
   | SaveChatImage;
 
 export interface ProviderCapabilities {
@@ -164,23 +144,21 @@ export interface AgentClosed {
   id: number;
 }
 
-export interface AgentSelected {
-  type: 'agentSelected';
-  id: number;
-}
-
 export interface ExistingAgents {
   type: 'existingAgents';
   agents: number[];
-  agentMeta: Record<string, AgentSeatMeta>;
+  agentMeta: Record<string, AgentLookMeta>;
   directoryNames: Record<string, string>;
   externalAgents: Record<string, boolean>;
 }
 
-export interface AgentSeatMeta {
+export interface AgentLookMeta {
   palette?: number;
   hueShift?: number;
-  seatId?: string;
+}
+
+export interface OfficeReady {
+  type: 'officeReady';
 }
 
 export interface AgentStatus {
@@ -201,15 +179,7 @@ export interface AgentToolStart {
   permissionActive?: boolean;
   runInBackground?: boolean;
   isTeammateSpawn?: boolean;
-  fileOp?: FileOp;
 }
-
-export interface FileOp {
-  op: FileOpKind;
-  path: string;
-}
-
-export type FileOpKind = 'read' | 'write';
 
 export interface AgentToolDone {
   type: 'agentToolDone';
@@ -279,14 +249,6 @@ export interface SubagentToolPermission {
   parentToolId: string;
 }
 
-export interface SubagentFileLink {
-  type: 'subagentFileLink';
-  id: number;
-  fromParentToolId: string;
-  toParentToolId: string;
-  fileName: string;
-}
-
 export interface AgentTeamInfo {
   type: 'agentTeamInfo';
   id: number;
@@ -346,12 +308,12 @@ export interface AgentIdentity {
 }
 
 export interface SupervisionScope {
-  kind: AnonymousSchema_107;
+  kind: AnonymousSchema_99;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_107 = 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_99 = 'workspace' | 'agents' | 'all';
 
 export type RepoArea = 'backend' | 'webapp' | 'flutter' | 'otros';
 
@@ -380,81 +342,6 @@ export interface ReplyChoice {
   label: string;
 }
 
-export interface LayoutLoaded {
-  type: 'layoutLoaded';
-  layout: Record<string, any> | null;
-  wasReset?: boolean;
-}
-
-export interface FurnitureAssetsLoaded {
-  type: 'furnitureAssetsLoaded';
-  catalog: FurnitureAssetMessage[];
-  sprites: Record<string, string[][]>;
-}
-
-export interface FurnitureAssetMessage {
-  id: string;
-  name: string;
-  label: string;
-  category: string;
-  file: string;
-  width: number;
-  height: number;
-  footprintW: number;
-  footprintH: number;
-  isDesk: boolean;
-  canPlaceOnWalls: boolean;
-  groupId?: string;
-  canPlaceOnSurfaces?: boolean;
-  backgroundTiles?: number;
-  orientation?: string;
-  state?: string;
-  mirrorSide?: boolean;
-  rotationScheme?: string;
-  animationGroup?: string;
-  frame?: number;
-}
-
-export interface CharacterSpritesLoaded {
-  type: 'characterSpritesLoaded';
-  characters: CharacterSpriteSet[];
-}
-
-export interface CharacterSpriteSet {
-  down: string[][][];
-  up: string[][][];
-  right: string[][][];
-}
-
-export interface PetSpritesLoaded {
-  type: 'petSpritesLoaded';
-  pets: PetSpriteFrameSet[];
-  petNames: string[];
-}
-
-export interface PetSpriteFrameSet {
-  walkDown: string[][][];
-  idleDown: string[][][];
-  walkUp: string[][][];
-  idleUp: string[][][];
-  walkRight: string[][][];
-}
-
-export interface FloorTilesLoaded {
-  type: 'floorTilesLoaded';
-  sprites: string[][][];
-}
-
-export interface WallTilesLoaded {
-  type: 'wallTilesLoaded';
-  sets: string[][][][];
-}
-
-export interface CarpetTilesLoaded {
-  type: 'carpetTilesLoaded';
-  sets: string[][][][];
-}
-
 export interface ServerHello {
   type: 'serverHello';
   bootId: string;
@@ -468,15 +355,9 @@ export interface OfficeAccess {
 export interface SettingsLoaded {
   type: 'settingsLoaded';
   soundEnabled: boolean;
-  lastSeenVersion: string;
-  extensionVersion: string;
   watchAllSessions: boolean;
-  alwaysShowLabels: boolean;
-  ghostHeadlessAgents: boolean;
   hooksEnabled: boolean;
   hooksInfoShown: boolean;
-  externalAssetDirectories: string[];
-  showAreas: boolean;
   bypassPermissions: boolean;
   showHostDirectories: boolean;
   backgroundAgents?: boolean;
@@ -642,16 +523,6 @@ export type TeTocaRuleWhere = 'none' | 'office' | 'own';
 export interface FolderPicked {
   type: 'folderPicked';
   path?: string;
-}
-
-export interface ExternalAssetDirectoriesUpdated {
-  type: 'externalAssetDirectoriesUpdated';
-  dirs: string[];
-}
-
-export interface AreaMappingsLoaded {
-  type: 'areaMappingsLoaded';
-  mappings: Record<string, string[]>;
 }
 
 export interface DirectoriesLoaded {
@@ -960,19 +831,19 @@ export interface LaunchAgent {
   hueShift?: number;
   prompt?: string;
   model?: string;
-  effort?: AnonymousSchema_490;
-  supervision?: AnonymousSchema_491;
+  effort?: AnonymousSchema_382;
+  supervision?: AnonymousSchema_383;
 }
 
-export type AnonymousSchema_490 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type AnonymousSchema_382 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-export interface AnonymousSchema_491 {
-  kind: AnonymousSchema_492;
+export interface AnonymousSchema_383 {
+  kind: AnonymousSchema_384;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_492 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_384 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface FocusAgent {
   type: 'focusAgent';
@@ -1021,16 +892,16 @@ export interface SetAgentRun {
 export interface SetSupervision {
   type: 'setSupervision';
   id: number;
-  scope: AnonymousSchema_517;
+  scope: AnonymousSchema_409;
 }
 
-export interface AnonymousSchema_517 {
-  kind: AnonymousSchema_518;
+export interface AnonymousSchema_409 {
+  kind: AnonymousSchema_410;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_518 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_410 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface SupervisionTeam {
   type: 'supervisionTeam';
@@ -1039,39 +910,8 @@ export interface SupervisionTeam {
   folders?: string[];
 }
 
-export interface SaveAgentSeats {
-  type: 'saveAgentSeats';
-  seats: Record<string, SeatAssignment>;
-}
-
-export interface SeatAssignment {
-  palette: number;
-  hueShift: number;
-  seatId: string | null;
-}
-
-export interface SaveLayout {
-  type: 'saveLayout';
-  layout: Record<string, any>;
-}
-
 export interface SetSoundEnabled {
   type: 'setSoundEnabled';
-  enabled: boolean;
-}
-
-export interface SetLastSeenVersion {
-  type: 'setLastSeenVersion';
-  version: string;
-}
-
-export interface SetAlwaysShowLabels {
-  type: 'setAlwaysShowLabels';
-  enabled: boolean;
-}
-
-export interface SetGhostHeadlessAgents {
-  type: 'setGhostHeadlessAgents';
   enabled: boolean;
 }
 
@@ -1098,36 +938,8 @@ export interface SetWatchAllSessions {
   enabled: boolean;
 }
 
-export interface ExportLayout {
-  type: 'exportLayout';
-}
-
-export interface ImportLayout {
-  type: 'importLayout';
-}
-
 export interface OpenSessionsFolder {
   type: 'openSessionsFolder';
-}
-
-export interface AddExternalAssetDirectory {
-  type: 'addExternalAssetDirectory';
-  path?: string;
-}
-
-export interface RemoveExternalAssetDirectory {
-  type: 'removeExternalAssetDirectory';
-  path: string;
-}
-
-export interface SaveAreaMappings {
-  type: 'saveAreaMappings';
-  mappings: Record<string, string[]>;
-}
-
-export interface SetShowAreas {
-  type: 'setShowAreas';
-  enabled: boolean;
 }
 
 export interface SetBypassPermissions {
@@ -1237,6 +1049,10 @@ export interface JarvisHear {
   type: 'jarvisHear';
   id: number;
   audio: string;
+}
+
+export interface JarvisEarsWarm {
+  type: 'jarvisEarsWarm';
 }
 
 export interface SaveChatImage {

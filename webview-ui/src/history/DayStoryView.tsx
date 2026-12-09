@@ -1,5 +1,5 @@
 import type { DayPr, WriteDaySummary } from '../../../core/src/messages.js';
-import { CharacterMugShot } from '../components/CharacterMugShot.js';
+import { AgentSwatch } from '../components/AgentSwatch.js';
 import { Button } from '../components/ui/Button.js';
 import { usePrStatuses } from '../prs/prStatusStore.js';
 import type { AgentView } from '../views/agentViews.js';
@@ -189,7 +189,7 @@ function Stream({
       className="text-left flex gap-8 p-8 rounded-lg border border-border bg-bg hover:shadow-soft cursor-pointer disabled:cursor-default"
     >
       {s.palette !== undefined && (
-        <CharacterMugShot palette={s.palette} hueShift={s.hueShift ?? 0} size={24} />
+        <AgentSwatch palette={s.palette} hueShift={s.hueShift ?? 0} size={24} />
       )}
       <span className="flex flex-col gap-4 min-w-0 flex-1">
         <span className="flex items-baseline gap-6 min-w-0">

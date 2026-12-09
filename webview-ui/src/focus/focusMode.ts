@@ -78,20 +78,6 @@ export function startFocus(minutes = DEFAULT_FOCUS_MIN): void {
   });
 }
 
-/**
- * A meeting under way (the Asistente's «Reunión»): quiet until it ends, with
- * the same summary after. A focus already running is left as it is.
- */
-export function startMeetingFocus(title: string, endsAt: number): void {
-  if (state.active || endsAt <= Date.now()) return;
-  set({ active: true, endsAt, missed: { ...NONE }, ended: false, meeting: title });
-}
-
-/** The meeting moment is over: end the focus only if the meeting started it. */
-export function endMeetingFocus(): void {
-  if (state.active && state.meeting !== undefined) endFocus();
-}
-
 /** Stop it (by hand or on time): the summary shows what it kept quiet. */
 export function endFocus(): void {
   if (!state.active) return;

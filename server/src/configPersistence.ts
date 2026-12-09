@@ -6,13 +6,8 @@ import { CONFIG_FILE_NAME, LAYOUT_FILE_DIR } from './constants.js';
 
 export interface AdapterSettings {
   soundEnabled: boolean;
-  lastSeenVersion: string;
-  alwaysShowLabels: boolean;
-  ghostHeadlessAgents: boolean;
   watchAllSessions: boolean;
   hooksInfoShown: boolean;
-  showAreas: boolean;
-  areaMappings: Record<string, string[]>;
   /** Permission posture for every launch on this host (the CLI's skip-permissions flag). */
   bypassPermissions: boolean;
   /** Whether the host's own Directories (VS Code's workspace folders, standalone's
@@ -30,13 +25,8 @@ export interface AdapterSettings {
  *  lives beside `hooksConsent` at the config top level, not per namespace. */
 export const ADAPTER_SETTING_KEYS = [
   'soundEnabled',
-  'lastSeenVersion',
-  'alwaysShowLabels',
-  'ghostHeadlessAgents',
   'watchAllSessions',
   'hooksInfoShown',
-  'showAreas',
-  'areaMappings',
   'bypassPermissions',
   'showHostDirectories',
   'backgroundAgents',
@@ -65,7 +55,6 @@ export interface UserDirectory {
 export interface PixelAgentsConfig {
   vscode: AdapterSettings;
   standalone: AdapterSettings;
-  externalAssetDirectories: string[];
   /** Per-provider consent to modify that provider's settings file (Claude:
    *  ~/.claude/settings.json). Shared across surfaces — consent is per-human
    *  per-provider, not per-adapter. A provider absent from the map has never
@@ -81,14 +70,8 @@ export interface PixelAgentsConfig {
 
 const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   soundEnabled: true,
-  lastSeenVersion: '',
-  // On: look-alike characters are unreadable unless each says who it is.
-  alwaysShowLabels: true,
-  ghostHeadlessAgents: false,
   watchAllSessions: false,
   hooksInfoShown: false,
-  showAreas: false,
-  areaMappings: {},
   bypassPermissions: false,
   showHostDirectories: false,
   backgroundAgents: true,
@@ -121,33 +104,9 @@ function parseHooksEnabled(raw: unknown): Record<string, boolean> {
 }
 
 /**
- * Coerce a loose object into `Record<string, string[]>`, dropping any entries
- * whose value is not an array of strings. Returns `{}` if the input isn't an
- * object. Used to defensively load Directory→area mappings from config.json,
- * which may have been hand-edited or written by an older build.
- */
-export function parseAreaMappings(raw: unknown): Record<string, string[]> {
-  if (!raw || typeof raw !== 'object') {
-    return {};
-  }
-  const out: Record<string, string[]> = {};
-  for (const [directory, labels] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof directory !== 'string') {
-      continue;
-    }
-    if (!Array.isArray(labels)) {
-      continue;
-    }
-    const filtered = labels.filter((l): l is string => typeof l === 'string');
-    out[directory] = filtered;
-  }
-  return out;
-}
-
-/**
  * Coerce a loose value into `UserDirectory[]`, dropping anything that isn't an
- * object with a string name and a string path. Same defensive posture as
- * parseAreaMappings: config.json is hand-editable and may predate this field.
+ * object with a string name and a string path: config.json is hand-editable
+ * and may predate this field.
  */
 export function parseUserDirectories(raw: unknown): UserDirectory[] {
   if (!Array.isArray(raw)) {
@@ -175,18 +134,6 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.soundEnabled === 'boolean'
         ? obj.soundEnabled
         : DEFAULT_ADAPTER_SETTINGS.soundEnabled,
-    lastSeenVersion:
-      typeof obj.lastSeenVersion === 'string'
-        ? obj.lastSeenVersion
-        : DEFAULT_ADAPTER_SETTINGS.lastSeenVersion,
-    alwaysShowLabels:
-      typeof obj.alwaysShowLabels === 'boolean'
-        ? obj.alwaysShowLabels
-        : DEFAULT_ADAPTER_SETTINGS.alwaysShowLabels,
-    ghostHeadlessAgents:
-      typeof obj.ghostHeadlessAgents === 'boolean'
-        ? obj.ghostHeadlessAgents
-        : DEFAULT_ADAPTER_SETTINGS.ghostHeadlessAgents,
     watchAllSessions:
       typeof obj.watchAllSessions === 'boolean'
         ? obj.watchAllSessions
@@ -195,9 +142,6 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.hooksInfoShown === 'boolean'
         ? obj.hooksInfoShown
         : DEFAULT_ADAPTER_SETTINGS.hooksInfoShown,
-    showAreas:
-      typeof obj.showAreas === 'boolean' ? obj.showAreas : DEFAULT_ADAPTER_SETTINGS.showAreas,
-    areaMappings: parseAreaMappings(obj.areaMappings),
     bypassPermissions:
       typeof obj.bypassPermissions === 'boolean'
         ? obj.bypassPermissions
@@ -221,7 +165,6 @@ function emptyConfig(): PixelAgentsConfig {
   return {
     vscode: { ...DEFAULT_ADAPTER_SETTINGS },
     standalone: { ...DEFAULT_ADAPTER_SETTINGS },
-    externalAssetDirectories: [],
     hooksConsent: {},
     hooksEnabled: {},
     directories: [],
@@ -239,9 +182,6 @@ export function readConfig(): PixelAgentsConfig {
     return {
       vscode: parseAdapterSettings(parsed.vscode),
       standalone: parseAdapterSettings(parsed.standalone),
-      externalAssetDirectories: Array.isArray(parsed.externalAssetDirectories)
-        ? parsed.externalAssetDirectories.filter((d): d is string => typeof d === 'string')
-        : [],
       hooksConsent: parseHooksConsent(parsed.hooksConsent),
       hooksEnabled: parseHooksEnabled(parsed.hooksEnabled),
       directories: parseUserDirectories(parsed.directories),
@@ -250,6 +190,50 @@ export function readConfig(): PixelAgentsConfig {
     console.error('[Pixel Agents] Failed to read config file:', err);
     return emptyConfig();
   }
+}
+
+/** Settings of the drawn office (gone 2026-12-08): the layout, its areas,
+ *  labels, ghosts, extra sprite folders and the "what's new" version. */
+const DEAD_SETTING_KEYS = [
+  'lastSeenVersion',
+  'alwaysShowLabels',
+  'ghostHeadlessAgents',
+  'showAreas',
+  'areaMappings',
+] as const;
+const DEAD_TOP_KEYS = ['externalAssetDirectories'] as const;
+/** The copy of config.json kept before its first prune. */
+export const CONFIG_BACKUP_SUFFIX = '.antes-de-limpiar';
+
+/**
+ * Take the drawn office's settings out of config.json, once: a copy of the
+ * file as it was goes to `config.json.antes-de-limpiar` first (never
+ * overwritten), then the file is rewritten with only what the office still
+ * reads. An older office reading the pruned file gets its defaults for the
+ * missing keys. Returns whether it pruned.
+ */
+export function pruneDeadConfig(): boolean {
+  const filePath = getConfigFilePath();
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
+  } catch {
+    return false; // none yet, or unreadable: readConfig already copes
+  }
+  const has = (o: unknown, k: string) => !!o && typeof o === 'object' && k in o;
+  const dead =
+    DEAD_TOP_KEYS.some((k) => has(parsed, k)) ||
+    ['vscode', 'standalone'].some((ns) => DEAD_SETTING_KEYS.some((k) => has(parsed[ns], k)));
+  if (!dead) return false;
+  const backup = filePath + CONFIG_BACKUP_SUFFIX;
+  try {
+    if (!fs.existsSync(backup)) fs.copyFileSync(filePath, backup);
+  } catch (err) {
+    console.error('[Pixel Agents] Could not back up config.json; left as it is:', err);
+    return false;
+  }
+  writeConfig(readConfig());
+  return true;
 }
 
 // ── Per-provider hooks consent + preference ─────────────────

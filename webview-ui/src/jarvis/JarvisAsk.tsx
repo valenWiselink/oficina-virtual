@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
+import { ChoiceReplies } from '../chat/ChoiceReplies.js';
 import { Button } from '../components/ui/Button.js';
 import { ApproveButtons } from '../permissions/ApproveButtons.js';
 import { describeToolInput } from '../permissions/describeToolInput.js';
+import type { AgentActions } from '../views/agentActions.js';
 import type { AgentView } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
-import { ChoiceReplies } from '../views/CardExtras.js';
 import {
   askedLine,
   type AskedPermission,
@@ -35,7 +35,7 @@ export function JarvisAsk({
 }: {
   jarvis: AgentView | undefined;
   asked?: AskedPermission;
-  actions: BoardActions;
+  actions: AgentActions;
   variant: 'docked' | 'corner';
   /** «Escribirle»: open its chat to write (corner only). */
   onWrite?: () => void;

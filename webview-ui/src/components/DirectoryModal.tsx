@@ -10,8 +10,6 @@ import { TextInput } from './ui/TextInput.js';
 export interface DirectoryModalValues {
   name: string;
   path: string;
-  /** Areas this Directory's future agents should be seated in. */
-  areas: string[];
 }
 
 interface DirectoryModalProps {
@@ -24,16 +22,13 @@ interface DirectoryModalProps {
   /** Paths recovered from past sessions; tapping one fills the path field. Empty
    *  (a fresh machine, or everything already a Directory) renders no section. */
   suggestions: string[];
-  /** Areas already mapped to the Directory being edited. */
-  assignedAreas: string[];
   onSubmit: (values: DirectoryModalValues) => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
 /**
- * Define a launch target from inside the office: a name, a filesystem path,
- * and which Areas its agents belong in.
+ * Define a launch target from inside the office: a name and a filesystem path.
  *
  * The path is free text (a leading `~` is expanded host-side) and is validated
  * where the filesystem is — the host. This modal never guesses: it sends, then
@@ -43,21 +38,19 @@ interface DirectoryModalProps {
  * Typing an absolute path on a phone is the worst part of that flow, which is
  * what the suggestion list is for: the host offers directories agents have
  * already run in, and a tap fills the field — it does NOT save, so the name and
- * the Areas can still be set before committing.
+ * the name can still be set before committing.
  */
 export function DirectoryModal({
   isOpen,
   editing,
   error,
   suggestions,
-  assignedAreas,
   onSubmit,
   onDelete,
   onClose,
 }: DirectoryModalProps) {
   const [name, setName] = useState('');
   const [path, setPath] = useState('');
-  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
 
   // Refill from whatever the modal was opened on. Keyed on isOpen too, so
   // re-opening Add after a cancelled edit starts blank rather than stale.
@@ -65,17 +58,12 @@ export function DirectoryModal({
     if (!isOpen) return;
     setName(editing?.name ?? '');
     setPath(editing?.path ?? '');
-    setSelectedAreas(assignedAreas);
-    // assignedAreas is derived per render; keying the refill on it would reset
-    // the multi-select on every keystroke. Opening the modal is the only moment
-    // it should be read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, editing]);
 
   if (!isOpen) return null;
 
   const submit = () => {
-    onSubmit({ name: name.trim(), path: path.trim(), areas: selectedAreas });
+    onSubmit({ name: name.trim(), path: path.trim() });
   };
 
   // Scoped to the modal rather than the document: the office's own key handling
@@ -88,7 +76,7 @@ export function DirectoryModal({
       e.stopPropagation();
       // Enter submits only from the text fields. On a button it is that
       // button's own activation (the browser turns it into a click): Cancel
-      // cancels, an Area toggles, a suggestion fills the path -- none saves.
+      // cancels, a suggestion fills the path -- none saves.
       if (e.target instanceof HTMLInputElement) {
         e.preventDefault();
         submit();

@@ -631,8 +631,6 @@ describe('background spawn persistence & derived team lifecycle', () => {
       saveAgents: (agents) => {
         saved.push(agents as unknown[]);
       },
-      loadSeats: () => ({}),
-      saveSeats: () => {},
       getSetting: <T>(_key: string, defaultValue: T) => defaultValue,
       setSetting: () => {},
     };

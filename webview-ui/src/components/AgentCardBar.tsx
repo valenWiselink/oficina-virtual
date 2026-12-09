@@ -1,5 +1,5 @@
 import { TERMINAL_SIDEBAR_WIDTH_PX, TERMINAL_STRIP_HEIGHT_PX } from '../constants.js';
-import type { AgentAppearance, TabStatus } from './AgentCard.js';
+import type { TabStatus } from './AgentCard.js';
 import { AgentCard } from './AgentCard.js';
 import { cardVariant } from './cardBar.js';
 
@@ -14,7 +14,6 @@ interface AgentCardBarProps {
   focusedAgentId?: number | null;
   /** A column beside the office (panel at a side), or a row (top/bottom). */
   orientation?: 'vertical' | 'horizontal';
-  getAppearance: (agentId: number) => AgentAppearance;
   /** Who each agent is, for its tab tooltip. */
   labelFor?: (agentId: number) => string | undefined;
   statusFor: (agentId: number) => TabStatus | null;
@@ -42,7 +41,6 @@ export function AgentCardBar({
   activeAgentId = null,
   focusedAgentId = null,
   orientation = 'vertical',
-  getAppearance,
   labelFor,
   statusFor,
   onSelect,
@@ -70,7 +68,6 @@ export function AgentCardBar({
             key={agentId}
             agentId={agentId}
             variant={cardVariant(agentId, { activeId: activeAgentId, focusedId: focusedAgentId })}
-            appearance={getAppearance(agentId)}
             status={statusFor(agentId)}
             label={labelFor?.(agentId)}
             onSelect={onSelect}

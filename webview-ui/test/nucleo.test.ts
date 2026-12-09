@@ -24,7 +24,6 @@ import {
   workingCount,
 } from '../src/nucleo/nucleoRules.js';
 import type { AgentView } from '../src/views/agentViews.js';
-import { recallView } from '../src/views/useOfficeView.js';
 
 const MIN = 60_000;
 const NOW = 1_800_000_000_000;
@@ -220,29 +219,5 @@ describe('Núcleo: Jarvis in glass', () => {
     const long = speakingPlan(Array.from({ length: 100 }, () => 'palabra').join(' '));
     expect(long.words).toBe(60);
     expect(long.everyMs).toBe(45);
-  });
-});
-
-describe('the view the office opens on', () => {
-  const storage = (init: Record<string, string>) => {
-    const data = { ...init };
-    return {
-      data,
-      getItem: (k: string) => data[k] ?? null,
-      setItem: (k: string, v: string) => {
-        data[k] = v;
-      },
-    };
-  };
-
-  it('is Núcleo once after the update, then your choice again', () => {
-    const s = storage({ 'oficina.vista': 'tablero' });
-    expect(recallView(s)).toBe('nucleo');
-    s.setItem('oficina.vista', 'grafo');
-    expect(recallView(s)).toBe('grafo');
-  });
-
-  it('is Núcleo for a new office', () => {
-    expect(recallView(storage({ 'oficina.nucleoPresentado': 'si' }))).toBe('nucleo');
   });
 });

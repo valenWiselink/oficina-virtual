@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ChatPane } from '../chat/ChatPane.js';
 import { Button } from '../components/ui/Button.js';
 import { sendToAgent } from '../terminal/agentInput.js';
+import type { AgentActions } from '../views/agentActions.js';
 import type { AgentView } from '../views/agentViews.js';
-import type { BoardActions } from '../views/BoardCard.js';
 import { clock } from './dictation.js';
 import type { useFleetingNote } from './heardNote.js';
 import { JarvisAsk } from './JarvisAsk.js';
@@ -159,7 +159,7 @@ export function JarvisChat({
   bare = false,
 }: {
   jarvis: AgentView | undefined;
-  actions: BoardActions;
+  actions: AgentActions;
   state: JarvisChatState;
   /** Opens the launch dialog for a Jarvis (absent: this office cannot launch). */
   onSummon?: () => void;

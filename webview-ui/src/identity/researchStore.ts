@@ -1,6 +1,6 @@
-import { createResearchTracker, RESEARCH_LINGER_MS } from '../office/behaviors/researchTracker.js';
 import { transport } from '../transport/index.js';
 import { bumpViews } from '../views/viewsSignal.js';
+import { createResearchTracker, RESEARCH_LINGER_MS } from './researchTracker.js';
 
 /**
  * Who is researching right now (a web search, or a streak of reads with no

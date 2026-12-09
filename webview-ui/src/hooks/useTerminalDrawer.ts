@@ -1,7 +1,8 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { AgentAppearance, TabStatus } from '../components/AgentCard.js';
+import type { AgentRegistry } from '../agents/agentRegistry.js';
+import type { TabStatus } from '../components/AgentCard.js';
 import {
   TERMINAL_DRAWER_DEFAULT_HEIGHT_PX,
   TERMINAL_DRAWER_DEFAULT_WIDTH_PX,
@@ -12,19 +13,17 @@ import {
   TERMINAL_SIDEBAR_WIDTH_PX,
   TERMINAL_STRIP_HEIGHT_PX,
 } from '../constants.js';
-import type { OfficeState } from '../office/engine/officeState.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import type { AgentKind } from '../views/agentViews.js';
 import { isVerticalDock, type TerminalDock } from './useTerminalDock.js';
 
 /** A character not (yet) in the office — the mug shot falls back to palette 0. */
-const DEFAULT_APPEARANCE: AgentAppearance = { palette: 0, hueShift: 0 };
 const NEVER_HIDDEN = (): boolean => false;
 
 interface TerminalDrawerInputs {
   /** Agent ids with a live server-side PTY, in open order (control plane). */
   terminalAgentIds: number[];
-  getOfficeState: () => OfficeState;
+  getRegistry: () => AgentRegistry;
   /** The agent's state as the board shows it (one source for the tab dot). */
   kindOf: (agentId: number) => AgentKind | undefined;
   /** The edge the panel docks to; it decides which way it sizes and drags. */
@@ -64,7 +63,6 @@ export interface TerminalDrawerController {
   pinnedId: number | null;
   togglePin: (agentId: number) => void;
   onResizeStart: (e: ReactMouseEvent) => void;
-  getAppearance: (agentId: number) => AgentAppearance;
   /** Card status dot: 'disconnected' (red) for a terminal whose socket
    *  dropped, otherwise the agent's activity; null before its first activity. */
   statusFor: (agentId: number) => TabStatus | null;
@@ -102,7 +100,7 @@ export function clampDrawerHeight(preferredPx: number, viewportPx: number): numb
  */
 export function useTerminalDrawer({
   terminalAgentIds,
-  getOfficeState,
+  getRegistry,
   kindOf,
   dock,
   isHidden = NEVER_HIDDEN,
@@ -166,9 +164,9 @@ export function useTerminalDrawer({
     (agentId: number) => {
       setActiveAgentId(agentId);
       setIsOpen(true);
-      getOfficeState().selectAndFollow(agentId);
+      getRegistry().selectAndFollow(agentId);
     },
-    [getOfficeState],
+    [getRegistry],
   );
 
   const showTab = useCallback(
@@ -216,16 +214,6 @@ export function useTerminalDrawer({
     [vertical, sizePx, dock],
   );
 
-  // A terminal tab shows the agent's character (front-facing mug shot), so it
-  // reads the same palette/hueShift the office assigned that character.
-  const getAppearance = useCallback(
-    (id: number): AgentAppearance => {
-      const ch = getOfficeState().characters.get(id);
-      return ch ? { palette: ch.palette, hueShift: ch.hueShift } : DEFAULT_APPEARANCE;
-    },
-    [getOfficeState],
-  );
-
   const onStatusChange = useCallback((agentId: number, status: TerminalConnectionStatus) => {
     setConnStatuses((prev) => (prev[agentId] === status ? prev : { ...prev, [agentId]: status }));
   }, []);
@@ -255,7 +243,6 @@ export function useTerminalDrawer({
     pinnedId,
     togglePin,
     onResizeStart,
-    getAppearance,
     statusFor,
     onStatusChange,
   };

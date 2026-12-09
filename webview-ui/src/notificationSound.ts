@@ -173,16 +173,6 @@ export function officeSoundsForYou(): boolean {
   return typeof navigator === 'undefined' || navigator.userActivation?.hasBeenActive !== false;
 }
 
-/** Call from any user-gesture handler to ensure AudioContext is unlocked */
-export function unlockAudio(): void {
-  try {
-    audioCtx ??= new AudioContext();
-    if (audioCtx.state === 'suspended') void audioCtx.resume();
-  } catch {
-    // ignore
-  }
-}
-
 /** Something you sent did not reach the agent's terminal: the "bonk" beside
  *  the text that says so. It answers your own action, so it is information:
  *  it plays in focus and calm mode, and with "Sólo cuando te necesitan". */

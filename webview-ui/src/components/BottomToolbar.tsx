@@ -3,25 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { useArtifacts } from '../artifacts/artifactsStore.js';
 import type { Directory } from '../hooks/useExtensionMessages.js';
 import { UsageLimitsMeter } from '../limits/UsageLimitsMeter.js';
-import { usePendingAsks } from '../pendingAsks/pendingAsksStore.js';
-import { splitOpen } from '../pendingAsks/pendingAsksView.js';
 import { isBrowserRuntime } from '../runtime.js';
-import type { OfficeView } from '../views/useOfficeView.js';
 import { LaunchDrawer } from './LaunchDrawer.js';
 import { Button } from './ui/Button.js';
 
 interface BottomToolbarProps {
-  /** Which view fills the office: the board, the live graph or Control. */
-  view: OfficeView;
-  onViewChange: (view: OfficeView) => void;
   isSettingsOpen: boolean;
   onToggleSettings: () => void;
   /** Today's history panel. */
   isHistoryOpen: boolean;
   isArtifactsOpen: boolean;
   onToggleArtifacts: () => void;
-  isPendingAsksOpen: boolean;
-  onTogglePendingAsks: () => void;
   onToggleHistory: () => void;
   directories: Directory[];
   /** Drawer's pinned `+ Directory` row — opens the Directory modal empty. */
@@ -39,15 +31,11 @@ interface BottomToolbarProps {
 }
 
 export function BottomToolbar({
-  view,
-  onViewChange,
   isSettingsOpen,
   onToggleSettings,
   isHistoryOpen,
   isArtifactsOpen,
   onToggleArtifacts,
-  isPendingAsksOpen,
-  onTogglePendingAsks,
   onToggleHistory,
   directories,
   onAddDirectory,
@@ -58,8 +46,6 @@ export function BottomToolbar({
   launchSignal = 0,
 }: BottomToolbarProps) {
   const hasArtifacts = useArtifacts() !== null;
-  const pendingAsks = usePendingAsks();
-  const pendingCount = splitOpen(pendingAsks?.open ?? []).waiting.length;
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lastSignal, setLastSignal] = useState(launchSignal);
   // Adjusting state on a prop change during render (React's documented way).
@@ -146,48 +132,6 @@ export function BottomToolbar({
           />
         </div>
       )}
-      {/* Two views of the same agents: a segmented switch, not two buttons. */}
-      <div
-        className="flex rounded-lg bg-bg-thumb p-2"
-        role="group"
-        aria-label="Vista"
-        data-tour="vistas"
-      >
-        {(
-          [
-            [
-              'nucleo',
-              'blur_on',
-              'Núcleo',
-              'Jarvis al centro, lo que te necesita y lo que está en marcha',
-            ],
-            ['tablero', 'view_kanban', 'Tablero', 'Agentes por estado'],
-            ['grafo', 'hub', 'Grafo', 'Cómo trabajan entre ellos'],
-            [
-              'control',
-              'forum',
-              'Asistente',
-              'Jarvis y lo que te espera, con el equipo y lo que viene',
-            ],
-          ] as const
-        ).map(([id, icon, label, title]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={view === id}
-            onClick={() => onViewChange(id)}
-            title={title}
-            className={`flex items-center gap-4 border-0 rounded-md px-10 py-5 text-sm font-medium cursor-pointer ${
-              view === id
-                ? 'bg-bg text-text shadow-soft'
-                : 'bg-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            <Icon name={icon} />
-            {label}
-          </button>
-        ))}
-      </div>
       <Button
         variant={isHistoryOpen ? 'active' : 'ghost'}
         onClick={onToggleHistory}
@@ -207,28 +151,6 @@ export function BottomToolbar({
         >
           <Icon name="auto_awesome_mosaic" />
           <span className="hidden @min-[760px]:inline">Artifacts</span>
-        </Button>
-      )}
-      {/* Control already shows them, large: no button for the column. */}
-      {pendingAsks && view !== 'control' && view !== 'nucleo' && (
-        <Button
-          variant={isPendingAsksOpen ? 'active' : 'ghost'}
-          onClick={onTogglePendingAsks}
-          title={
-            pendingCount > 0
-              ? `Tenés ${pendingCount} ${pendingCount === 1 ? 'pedido pendiente' : 'pedidos pendientes'}`
-              : 'Nada pendiente de tu lado'
-          }
-          aria-label={`Pendientes: ${pendingCount}`}
-          className="flex items-center gap-4"
-        >
-          <Icon name="checklist" />
-          <span className="hidden @min-[760px]:inline">Pendientes</span>
-          {pendingCount > 0 && (
-            <span className="text-2xs font-semibold rounded-full px-5 bg-status-permission text-white tabular-nums">
-              {pendingCount}
-            </span>
-          )}
         </Button>
       )}
       <Button

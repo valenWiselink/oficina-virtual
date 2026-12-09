@@ -14,11 +14,6 @@ export function showTerminalOf(agentId: number): void {
   window.dispatchEvent(new CustomEvent<number>(SHOW_TERMINAL_EVENT, { detail: agentId }));
 }
 
-/** Show this agent's chat (the graph's menu, «Ver chat»). Also a one-off. */
-export function showChatOf(agentId: number): void {
-  window.dispatchEvent(new CustomEvent<number>(SHOW_CHAT_EVENT, { detail: agentId }));
-}
-
 function recallDefault(): PaneMode {
   try {
     return localStorage.getItem(KEY) === 'terminal' ? 'terminal' : 'chat';
