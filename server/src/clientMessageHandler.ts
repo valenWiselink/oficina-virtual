@@ -497,6 +497,16 @@ export function handleClientMessage(
       void pickFolder().then((path) => send({ type: 'folderPicked', path }));
       break;
 
+    case 'setPasesFolder':
+      // Refused (not a folder): the truth goes back, so Ajustes shows what stays.
+      if (runtime?.pases && !runtime.pases.setFolder(msg.folder))
+        send({ ...runtime.pases.message() });
+      break;
+
+    case 'openLastPase':
+      openInExplorer(runtime?.pases?.summaryFile());
+      break;
+
     case 'openPath': {
       // A relative path is the agent's: its folder, or one of its repos.
       const cwd = typeof msg.id === 'number' ? store.get(msg.id)?.cwd : undefined;
@@ -838,6 +848,10 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   if (ctx.privileged && calendar) send({ ...calendar.message() });
   const artifacts = ctx.runtime?.artifacts;
   if (ctx.privileged && artifacts) send({ ...artifacts.message() });
+  const openPrs = ctx.runtime?.openPrs;
+  if (ctx.privileged && openPrs) send({ ...openPrs.message() });
+  const pases = ctx.runtime?.pases;
+  if (ctx.privileged && pases) send({ ...pases.message() });
   const pendingAsks = ctx.runtime?.pendingAsks;
   if (ctx.privileged && pendingAsks) {
     ctx.runtime?.pendingAsksWatch?.sync();

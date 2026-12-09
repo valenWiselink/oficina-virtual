@@ -31,6 +31,8 @@ import { DayLog } from './dayLog.js';
 import { devServerWatch } from './devServers.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { HookHealth, setCurrentHookHealth } from './hookHealth.js';
+import { OpenPrsWatch } from './openPrs/openPrsWatch.js';
+import { PaseWatch } from './pases/paseWatch.js';
 import { AskMerger } from './pendingAsks/askMerger.js';
 import { AskReviewer } from './pendingAsks/askReviewer.js';
 import { PendingAsks } from './pendingAsks/pendingAsks.js';
@@ -339,6 +341,13 @@ async function main(): Promise<void> {
     // What closed by other means (merged, answered) leaves the tray too.
     setInterval(() => resolutions.tick(), 30_000).unref();
     // The artifacts your agents published: read while a tokened page is open.
+    // The sidebar: your open PRs (gh) and the last production release.
+    runtime.openPrs = new OpenPrsWatch({
+      broadcast: (message) => store.broadcast({ ...message }),
+    });
+    runtime.pases = new PaseWatch({
+      broadcast: (message) => store.broadcast({ ...message }),
+    });
     runtime.artifacts = new ArtifactWatch({
       broadcast: (message) => store.broadcast({ ...message }),
       roots: () => claudeProvider.getAllSessionRoots?.() ?? [],
@@ -600,6 +609,8 @@ async function main(): Promise<void> {
       gpuEars.stop();
       runtime.calendar?.stop();
       runtime.artifacts?.stop();
+      runtime.openPrs?.stop();
+      runtime.pases?.stop();
       // Before the terminals go: going down is not each agent closing.
       runtime.pendingAsksWatch?.stop();
       closeWatch.stop();
