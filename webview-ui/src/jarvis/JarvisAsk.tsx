@@ -64,7 +64,7 @@ export function JarvisAsk({
       }`}
     >
       <div className="flex items-baseline gap-6">
-        <span className="text-2xs font-bold tracking-[0.12em] text-jarvis shrink-0">
+        <span className="text-2xs font-semibold tracking-[0.12em] text-jarvis shrink-0">
           JARVIS TE PIDE
         </span>
         {context && <span className="text-2xs text-text-muted truncate">{context}</span>}

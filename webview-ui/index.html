@@ -17,7 +17,7 @@
     />
     <!-- The standalone page URL carries the server token (?token=); never send it as a Referer. -->
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#f8f3ed" />
+    <meta name="theme-color" content="#f3f3f0" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- iOS "Add to Home Screen": standalone chrome-less launch -->
     <meta name="mobile-web-app-capable" content="yes" />
@@ -30,13 +30,6 @@
          and iOS probe those without a <link>, and the standalone server's SPA
          fallback would otherwise answer the probe with index.html, leaving a
          stale cached icon in place forever. Bump ?v= on every icon change. -->
-    <!-- UI font (falls back to the system sans when offline). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-    />
     <title>Oficina</title>
   </head>
   <body>

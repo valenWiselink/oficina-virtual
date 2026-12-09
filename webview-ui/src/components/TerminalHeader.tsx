@@ -3,7 +3,7 @@ import { useNow } from '../hooks/useNow.js';
 import { ApproveButtons } from '../permissions/ApproveButtons.js';
 import type { AgentActions } from '../views/agentActions.js';
 import { agentColor } from '../views/agentColor.js';
-import { type AgentView, KIND_COLOR, waitedFor } from '../views/agentViews.js';
+import { type AgentView, waitedFor } from '../views/agentViews.js';
 import { modelShortName, usageDetail } from '../views/usageText.js';
 import { Button } from './ui/Button.js';
 
@@ -20,6 +20,8 @@ interface TerminalHeaderProps {
   onSearch?: () => void;
   /** Only on the first header: close the whole panel. */
   onClosePanel?: () => void;
+  /** Close this agent (it asks first). */
+  onCloseAgent?: () => void;
   closeGlyph?: string;
   /** Chat or raw terminal for this slot. */
   mode: PaneMode;
@@ -40,6 +42,7 @@ export function TerminalHeader({
   onTogglePin,
   onSearch,
   onClosePanel,
+  onCloseAgent,
   closeGlyph = '>',
   mode,
   onModeChange,
@@ -51,10 +54,10 @@ export function TerminalHeader({
       className="flex items-center gap-6 px-8 bg-bg border-b border-border min-w-0"
       style={{ height: TERMINAL_HEADER_PX }}
     >
-      <span className="w-3 self-stretch my-6 rounded-full shrink-0" style={{ background: color }} />
       <span
-        className="w-7 h-7 rounded-full shrink-0"
-        style={{ background: view ? KIND_COLOR[view.kind] : undefined }}
+        className="w-8 h-8 rounded-full shrink-0"
+        style={{ background: color }}
+        aria-hidden="true"
       />
       {/* One line each in a 36 px strip: the whole text shows on hover. */}
       <div className="flex flex-col min-w-0 flex-1 leading-tight">
@@ -102,6 +105,9 @@ export function TerminalHeader({
           title="Pasar su última respuesta a otro agente"
           onClick={() => actions.onHandOff!(agentId)}
         />
+      )}
+      {onCloseAgent && (
+        <IconButton icon="close" title="Cerrar este agente" onClick={onCloseAgent} />
       )}
       {onClosePanel && (
         <Button variant="ghost" size="icon" onClick={onClosePanel} title="Cerrar terminal">

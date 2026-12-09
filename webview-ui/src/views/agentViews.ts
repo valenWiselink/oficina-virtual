@@ -12,19 +12,6 @@ import type { Spend } from './usageText.js';
 /** What an agent is doing, as the views show it. */
 export type AgentKind = 'needs' | 'meet' | 'research' | 'work' | 'think' | 'done' | 'idle';
 
-/** The one colour of each state, everywhere (board dot, terminal tab, graph,
- *  terminal header): busy is one colour whatever the activity, and finished
- *  is never painted like "no task". */
-export const KIND_COLOR: Record<AgentKind, string> = {
-  needs: 'var(--color-status-permission)',
-  meet: 'var(--color-status-active)',
-  research: 'var(--color-status-active)',
-  work: 'var(--color-status-active)',
-  think: 'var(--color-status-active)',
-  done: 'var(--color-status-success)',
-  idle: 'var(--color-border-strong)',
-};
-
 export interface SubagentView {
   id: number;
   label: string;

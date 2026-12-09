@@ -228,6 +228,20 @@ The pre-push hook only checks that `messages.ts` matches `asyncapi.yaml`.
   `assistant` records count (`api-request-blob` repeats old messages). Kept in
   `~/.pixel-agents/artifacts.json`. It never contacts claude.ai, and claude.ai
   refuses to be framed (`frame-ancestors`), so links open in the browser.
+  Publishes and listings with the claude-artifacts MCP server
+  (`mcp__claude-artifacts__*`) count too: their answer is JSON in a text block
+  after a notice; only `rel: 'mine'` rows of a listing are kept. A change in
+  what is read bumps `READER` in `artifactWatch.ts`: every transcript is read
+  again once.
+- `openPrs/` — your open PRs and the reviews asked of you (`openPrs`, tokened
+  clients only): one `gh api graphql` search with your own gh login (the office
+  keeps no token), with the last commit's CI, every 2 min while a tokened page
+  is open (`pagePoller.ts`). No gh or logged out: the sidebar has no section.
+- `pases/` — the last production release (`lastPase`, tokened clients only):
+  `resultados/ULTIMO.md` of the release tool's folder chosen in Ajustes
+  (`setPasesFolder`, kept in `~/.pixel-agents/pases.json`, not config.json:
+  `writeConfig` drops keys it does not know). `openLastPase` shows the file in
+  the Explorer. No folder: no card.
 - `pendingAsks/` — what is pending of the user (`pendingAsks`, tokened clients
   only), in `~/.pixel-agents/pendientes.json`. `PendingAsksWatch` feeds it:
   what Jarvis asks as it comes (what brings it to the middle of the screen stays
@@ -291,10 +305,17 @@ page drops the gone screens' `localStorage` keys (`storageCleanup.ts`).
   marcha», «En pausa», «Terminados hoy» folded, «Otras sesiones» folded.
   Under 900 px of office (a phone, or a wide docked terminal) it is one
   column: «Hilos · N» opens the panel over the chat and the permissions move
-  above Jarvis's box, with «Lo tomé así» (`ResolutionsTray`). It is in flow
-  (not absolute): the office's padding keeps room for the agent strip.
-- `components/TerminalDrawer.tsx` and friends — the docked panel: agent tabs,
-  per-pane header, Chat | Terminal, split with a pinned agent, search.
+  above Jarvis's box, with «Lo tomé así» (`ResolutionsTray`). The open
+  agent's row stands out (`openThread.ts`).
+- `sidebar/` — «A mano» (2026-12-09, design «Escritorio»), left of the chat:
+  today's and the next meetings, the newest artifacts, open PRs and the last
+  pase. Docked from 1100 px of office, else over the chat; Ctrl B or the
+  header's first button shows or hides it (`oficina.sidebar`). Docked, the
+  next meeting leaves Hilos (the sidebar shows it).
+- `components/TerminalDrawer.tsx` and friends — the docked panel: per-pane
+  header (Chat | Terminal, search, pin, «Cerrar este agente»), split with a
+  pinned agent. No column of agent tabs since 2026-12-09: agents are opened
+  from the threads, launched with «+ Agente» and closed from their header.
 - `chat/` — chat view of a transcript; sending pastes into the agent's PTY.
 - Writing to an agent: `terminal/agentInput.ts` `sendToAgent` resolves whether
   it reached the PTY (only `true` may count as done). A whole message sent
@@ -330,7 +351,9 @@ page drops the gone screens' `localStorage` keys (`storageCleanup.ts`).
 - `components/ui/` — Button, Modal, Switch, TextInput, Dropdown.
 
 Styling: tokens in `index.css` (`:root`), Tailwind v4 with a 1px spacing unit
-(`p-8` = 8px). Font: Plus Jakarta Sans. The `no-inline-colors` lint rule
+(`p-8` = 8px). Font: Geist, bundled (`@fontsource/geist`, 400/500/600 only:
+no bold). Greys with Jarvis's blue as the one action colour; amber only for
+what needs you. The `no-inline-colors` lint rule
 allows colour literals only in `constants.ts` (canvas colours) and CSS.
 
 ## Testing

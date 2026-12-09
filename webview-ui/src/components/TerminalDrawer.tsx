@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { usePaneModes } from '../chat/chatMode.js';
@@ -12,8 +12,6 @@ import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import { useTerminalScheme } from '../terminal/terminalLook.js';
 import type { AgentActions } from '../views/agentActions.js';
 import type { AgentView } from '../views/agentViews.js';
-import type { TabStatus } from './AgentCard.js';
-import { AgentCardBar } from './AgentCardBar.js';
 import { TERMINAL_HEADER_PX, TerminalHeader } from './TerminalHeader.js';
 import { TerminalPaneStack } from './TerminalPaneStack.js';
 import { TerminalSearchBar } from './TerminalSearchBar.js';
@@ -22,12 +20,10 @@ import { terminalSlots } from './terminalSlots.js';
 interface TerminalDrawerProps {
   /** Agent ids with a live PTY, in open order. */
   agentIds: number[];
-  /** The tabs to list (the workspace on screen); every pane stays mounted
-   *  regardless, so switching workspaces never drops a terminal's scrollback. */
-  tabIds?: number[];
-  /** The pane showing (useTerminalDrawer's resolution); its card is the active tab. */
+  /** The pane showing (useTerminalDrawer's resolution). Agents are chosen in
+   *  the threads panel; every pane stays mounted so none loses its scrollback. */
   shownAgentId: number | null;
-  onSelectAgent: (agentId: number) => void;
+  /** «Cerrar agente» in its header (asks first, in App). */
   onCloseAgent: (agentId: number) => void;
   isOpen: boolean;
   /** Close the panel (the arrow in its header). Reopening happens in App:
@@ -35,14 +31,10 @@ interface TerminalDrawerProps {
   onClosePanel: () => void;
   /** The window edge it docks to. */
   dock: TerminalDock;
-  /** Its own box: pulled over the office by the strip's size (cardBar.ts). */
-  style?: CSSProperties;
   /** Open size in px along the dock's axis (user-resizable). Ignored while collapsed. */
   sizePx: number;
   /** Mousedown on the inner-edge drag handle; the hook owns the resize gesture. */
   onResizeStart: (e: ReactMouseEvent) => void;
-  /** An agent's tab status dot (null until first activity). */
-  statusFor: (agentId: number) => TabStatus | null;
   onStatusChange: (agentId: number, status: TerminalConnectionStatus) => void;
   /** The agent as the board shows it, for each terminal's header. */
   viewFor: (agentId: number) => AgentView | undefined;
@@ -50,8 +42,6 @@ interface TerminalDrawerProps {
   /** The terminal kept beside the active one, if any. */
   pinnedId: number | null;
   onTogglePin: (agentId: number) => void;
-  /** The "+" tile under the tabs: a new agent, like "+ Agente". */
-  onNewAgent?: () => void;
 }
 
 /** Per dock: layout of [cards, panel] (cards always face the office), the
@@ -138,18 +128,7 @@ export function TerminalDrawer(props: TerminalDrawerProps) {
   const slotOf = (agentId: number) => visible.indexOf(agentId);
 
   return (
-    <div className={`shrink-0 flex ${layout.box}`} style={props.style}>
-      <AgentCardBar
-        agentIds={props.tabIds ?? agentIds}
-        onNewAgent={props.onNewAgent}
-        activeAgentId={shownAgentId}
-        orientation={vertical ? 'horizontal' : 'vertical'}
-        labelFor={(id) => props.viewFor(id)?.name}
-        statusFor={props.statusFor}
-        onSelect={props.onSelectAgent}
-        onClose={props.onCloseAgent}
-      />
-
+    <div className={`shrink-0 flex ${layout.box}`}>
       {/* Terminal panel. display:none (not unmount) while closed: the panes
           stay mounted so xterm buffers and sockets survive; unmounting would
           drop the scrollback and force a reconnect on every toggle. */}
@@ -175,6 +154,7 @@ export function TerminalDrawer(props: TerminalDrawerProps) {
               mode={modeOf(agentId)}
               onModeChange={(m) => setMode(agentId, m)}
               onClosePanel={i === 0 ? props.onClosePanel : undefined}
+              onCloseAgent={() => props.onCloseAgent(agentId)}
               closeGlyph={layout.close}
             />
           </div>

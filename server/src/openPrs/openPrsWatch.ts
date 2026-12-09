@@ -24,6 +24,7 @@ export class OpenPrsWatch {
   private available = false;
   private prs: OpenPr[] = [];
   private warned = false;
+  private retryWarned = false;
 
   constructor(private readonly deps: OpenPrsWatchDeps) {
     this.query = deps.query ?? queryOpenPrs;
@@ -63,6 +64,8 @@ export class OpenPrsWatch {
       this.publish(false, []);
       return OFF_POLL_MS;
     }
+    if (!this.retryWarned) console.warn(`[Pixel Agents] Open PRs, will retry: ${answer.reason}`);
+    this.retryWarned = true;
     return this.available ? OPEN_PRS_POLL_MS : RETRY_MS;
   }
 

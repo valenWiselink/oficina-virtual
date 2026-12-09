@@ -9,6 +9,7 @@ import { TERMINAL_DOCKS, type TerminalDock } from '../hooks/useTerminalDock.js';
 import { JarvisVoiceSettings } from '../jarvis/JarvisVoiceSettings.js';
 import { chooseSoundMode, SOUND_MODES, useSoundMode } from '../notificationSound.js';
 import { TeTocaRuleSetting } from '../onboarding/TeTocaRuleSetting.js';
+import { PasesFolderSetting } from '../sidebar/PasesFolderSetting.js';
 import { transport } from '../transport/index.js';
 import { hasDesktopUpdates } from '../updates/desktopUpdates.js';
 import { UpdateHelpRows } from '../updates/UpdateHelpRows.js';
@@ -159,6 +160,9 @@ export function SettingsModal({
       </Section>
       <Section title="Jarvis">
         <JarvisVoiceSettings />
+      </Section>
+      <Section title="Panel lateral">
+        <PasesFolderSetting />
       </Section>
       <Section title="Avanzado">
         <Switch

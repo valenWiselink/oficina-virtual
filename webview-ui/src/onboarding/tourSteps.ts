@@ -14,9 +14,9 @@ export const TOUR_STEPS: TourStep[] = [
     text: 'Con «+ Agente» elegís una carpeta y arranca un Claude nuevo ahí. Podés tener varios trabajando a la vez.',
   },
   {
-    target: 'pestanas',
+    target: 'hilos',
     title: 'Tus agentes',
-    text: 'Cada pestaña es un agente. El puntito dice cómo está: ámbar te necesita, azul está trabajando, verde terminó y gris no tiene tarea.',
+    text: 'Cada agente es un hilo, agrupado por cómo está: te necesita, en marcha, en pausa o terminado. Tocalo para abrir su chat o su terminal; ahí arriba lo cerrás.',
   },
   {
     target: 'terminal',

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+
 import type { Meeting, PendingAskEntry } from '../../../core/src/messages.js';
 import { Button } from '../components/ui/Button.js';
 import { useCalmMode } from '../effects/calmMode.js';
@@ -12,6 +14,7 @@ import { agentColor } from '../views/agentColor.js';
 import type { AgentView } from '../views/agentViews.js';
 import { permissionSummary } from '../views/permissionSummary.js';
 import { isUnread } from '../views/unread.js';
+import { OpenThread } from './openThread.js';
 import { sinceText } from './threadGroups.js';
 
 const hourOf = (ms: number) =>
@@ -165,6 +168,7 @@ export function ThreadRow({
   actions: AgentActions;
 }) {
   const unread = isUnread(view, seenAt(view.key));
+  const open = useContext(OpenThread) === view.id;
   const status = view.askingSupervisor
     ? `Lo atiende ${view.askingSupervisor.name}`
     : view.statusText;
@@ -174,7 +178,10 @@ export function ThreadRow({
         type="button"
         onClick={() => actions.onSelect(view.id)}
         title={`${view.name}: ${status}`}
-        className="w-full grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 px-8 py-6 border-0 rounded-md bg-transparent text-left cursor-pointer hover:bg-bg-thumb focus-visible:outline-2 focus-visible:outline-accent"
+        aria-current={open ? 'true' : undefined}
+        className={`w-full grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 px-8 py-6 border-0 rounded-md text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent ${
+          open ? 'bg-active-bg' : 'bg-transparent hover:bg-bg-thumb'
+        }`}
       >
         <span className="flex justify-center">
           <StateIcon view={view} look={look} />
