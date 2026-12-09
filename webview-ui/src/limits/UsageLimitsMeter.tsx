@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/Button.js';
+import { Dropdown } from '../components/ui/Dropdown.js';
 import { useNow } from '../hooks/useNow.js';
 import {
   formatObserved,
@@ -17,10 +18,10 @@ import { setUsageLimitsEnabled, useUsageLimits } from './usageLimitsStore.js';
 /**
  * The plan's usage limits, always in sight: the 5-hour session and the week
  * as two small bars (one number when the office is narrow). Hover says when
- * each resets; a click opens the detail and the switch. In the toolbar
- * (bottom, opens up) or floating at the top on a phone (opens down).
+ * each resets; a click opens the detail and the switch. It lives in the
+ * header, so the detail opens down, like «+ Agente», and fits the window.
  */
-export function UsageLimitsMeter({ floating = false }: { floating?: boolean }) {
+export function UsageLimitsMeter() {
   const msg = useUsageLimits();
   const now = useNow();
   const [open, setOpen] = useState(false);
@@ -32,27 +33,20 @@ export function UsageLimitsMeter({ floating = false }: { floating?: boolean }) {
   const views = limitViews(msg, now);
   return (
     <div ref={ref} className="relative flex items-center gap-6">
-      {!floating && <span className="w-1 h-24 bg-border" aria-hidden="true" />}
+      <span className="w-1 h-24 bg-border" aria-hidden="true" />
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         title={open ? undefined : limitsTitle(msg, now)}
         aria-expanded={open}
         aria-label="Tus límites de Claude"
-        className={`flex items-center gap-10 rounded-lg px-8 py-5 cursor-pointer hover:bg-btn-hover outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-          floating ? 'border border-border bg-btn-bg shadow-soft' : 'border-0 bg-transparent'
-        }`}
+        className="flex items-center gap-10 rounded-lg px-8 py-5 cursor-pointer border-0 bg-transparent hover:bg-btn-hover outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {msg.setup === 'ours' ? <Meters views={views} /> : <Unset />}
       </button>
-      {open && (
-        <LimitsPanel
-          msg={msg}
-          views={views}
-          now={now}
-          place={floating ? 'top-full left-0 mt-8' : 'bottom-full right-0 mb-12'}
-        />
-      )}
+      <Dropdown isOpen={open} fitViewport className="w-[min(300px,calc(100vw-32px))]">
+        <LimitsPanel msg={msg} views={views} now={now} />
+      </Dropdown>
     </div>
   );
 }
@@ -146,17 +140,16 @@ function LimitsPanel({
   msg,
   views,
   now,
-  place,
 }: {
   msg: UsageLimits;
   views: [WindowView, WindowView];
   now: number;
-  /** Where it opens, relative to the meter (Tailwind position classes). */
-  place: string;
 }) {
+  // The dropdown caps its height at the room below the header: in a short
+  // window this scrolls instead of leaving its button out of reach.
   return (
     <div
-      className={`absolute ${place} z-30 w-[min(300px,calc(100vw-32px))] soft-panel p-12 flex flex-col gap-10 text-text`}
+      className="min-h-0 overflow-y-auto p-8 flex flex-col gap-10 text-text"
       role="dialog"
       aria-label="Tus límites de Claude"
     >
