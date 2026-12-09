@@ -44,7 +44,7 @@ function ArtifactRow({ artifact, now }: { artifact: ArtifactEntry; now: number }
  * browser, where claude.ai asks for your session as ever: the panel shares
  * nothing. In the same spot as Historial: they open on purpose, one at a time.
  */
-export function ArtifactsPanel({ onClose }: { onClose: () => void }) {
+export function ArtifactsPanel({ onClose }: { onClose?: () => void }) {
   const list = useArtifacts();
   const now = useNow();
   const [query, setQuery] = useState('');
@@ -53,18 +53,21 @@ export function ArtifactsPanel({ onClose }: { onClose: () => void }) {
   const shown = filterArtifacts(artifacts, query);
   return (
     <aside
-      className="flex-1 min-w-0 min-h-0 soft-panel flex flex-col overflow-hidden"
+      className={`flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden ${onClose ? 'soft-panel' : 'pt-4'}`}
       aria-label="Artifacts de tus agentes"
     >
-      <header className="flex items-center gap-6 px-12 pt-10 pb-6">
-        <span className="material-symbols-sharp text-base text-accent" aria-hidden="true">
-          auto_awesome_mosaic
-        </span>
-        <h2 className="m-0 flex-1 text-sm font-semibold text-text">Artifacts</h2>
-        <Button variant="ghost" size="icon" onClick={onClose} title="Cerrar" aria-label="Cerrar">
-          ×
-        </Button>
-      </header>
+      {/* Inside the threads panel it is a tab: no title or ✕ of its own. */}
+      {onClose && (
+        <header className="flex items-center gap-6 px-12 pt-10 pb-6">
+          <span className="material-symbols-sharp text-base text-accent" aria-hidden="true">
+            auto_awesome_mosaic
+          </span>
+          <h2 className="m-0 flex-1 text-sm font-semibold text-text">Artifacts</h2>
+          <Button variant="ghost" size="icon" onClick={onClose} title="Cerrar" aria-label="Cerrar">
+            ×
+          </Button>
+        </header>
+      )}
       {artifacts.length >= SEARCH_FROM && (
         <div className="px-12 pb-8">
           <input

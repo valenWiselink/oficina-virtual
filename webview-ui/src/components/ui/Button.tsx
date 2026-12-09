@@ -16,7 +16,7 @@ const variants = {
   default: `${base} bg-btn-bg text-text border-transparent hover:bg-btn-hover`,
   active: `${base} bg-text! text-bg border-text`,
   disabled: `${base} bg-btn-bg border-transparent cursor-default opacity-[var(--btn-disabled-opacity)]`,
-  accent: `${base} bg-accent! hover:bg-accent-bright! text-white border-accent hover:border-accent-bright`,
+  accent: `${base} bg-accent-solid! hover:bg-accent-solid-hover! text-white border-accent-solid hover:border-accent-solid-hover`,
   ghost: `${base} bg-transparent text-text-muted border-transparent hover:text-text hover:bg-btn-bg`,
 } as const;
 

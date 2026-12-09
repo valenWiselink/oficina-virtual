@@ -1,8 +1,9 @@
 # Oficina virtual — reference
 
-A local web app to manage Claude Code agents: Núcleo (Jarvis's chat in the
-middle, what needs you on the left, what is under way on the right), today's
-history, and each agent's terminal or chat docked beside them. Fork of Pixel
+A local web app to manage Claude Code agents: one screen with a thin header
+(Jarvis's small sphere, the actions), Jarvis's chat wide on the left and the
+threads panel on the right (Hilos by state, Historial, Artifacts), and each
+agent's terminal or chat docked beside them. Fork of Pixel
 Agents (MIT): the pixel-art office, the layout editor, the VS Code extension,
 and since 2026-12-08 the board, the graph, the Asistente and the workspaces
 are gone; the standalone server and its agent tracking remain.
@@ -275,12 +276,23 @@ page drops the gone screens' `localStorage` keys (`storageCleanup.ts`).
 - `App.tsx` — composition root.
 - `views/` — `agentViews.ts` turns state into `AgentView`s (kind: needs /
   work / meet / research / think / done / idle). `agents/agentRegistry.ts`
-  keeps ids, palettes and sub-agents. Núcleo (`nucleo/`) shows only agents
+  keeps ids, palettes and sub-agents. The screen shows only agents
   that run in the office (`views/inOffice.ts`: `inOfficeOnly` by
   `canSetRun`); Jarvis's `equipo` lists the others apart («No corren en la
   oficina»). One of them that waits on Valentín
   (permission, question, «Te toca:») never goes to «Te necesita»
   (`views/outsideWaits.ts`): «Terminó», «Te espera en la app de Claude».
+- `screen/` — the office screen (2026-12-08, stage 4 of the redesign).
+  `OfficeScreen`: header (`nucleo/JarvisPresence` `inline`, then
+  `components/OfficeActions`: usage, Ctrl K, Ajustes, «+ Agente» whose
+  folders open DOWNWARD), `JarvisChat` `bare` and `ThreadsPanel` (tabs
+  Hilos | Historial | Artifacts). Hilos (`threadGroups.ts`): the next meeting,
+  «Te necesita» (permission cards with Aprobar, the «Te toca» asks), «En
+  marcha», «En pausa», «Terminados hoy» folded, «Otras sesiones» folded.
+  Under 900 px of office (a phone, or a wide docked terminal) it is one
+  column: «Hilos · N» opens the panel over the chat and the permissions move
+  above Jarvis's box, with «Lo tomé así» (`ResolutionsTray`). It is in flow
+  (not absolute): the office's padding keeps room for the agent strip.
 - `components/TerminalDrawer.tsx` and friends — the docked panel: agent tabs,
   per-pane header, Chat | Terminal, split with a pinned agent, search.
 - `chat/` — chat view of a transcript; sending pastes into the agent's PTY.
@@ -304,15 +316,12 @@ page drops the gone screens' `localStorage` keys (`storageCleanup.ts`).
   sounds itself. The sparkle ("Hecho", a merge) is decoration: off in calm mode.
 - `onboarding/` — first-run welcome (checks, hooks consent, folder, first
   agent) and the guided tour (`data-tour` marks on its targets).
-- `meetings/` — the next meeting as a chip at the top of the office
-  (`OfficeTopRow`): the next one neutral, a countdown from 15 min before, painted
-  with «Unirse» while you should be in it, until it ends or you dismiss it. A
-  `quiet` meeting (free time, not accepted, just you with no link, 4 h or more) is
-  listed but never painted or announced. A silent Windows toast at 5 min and at
-  the start, only with the office out of view. A click opens the list at the far
-  left. z-10: Historial and Jarvis open above it.
-- `artifacts/` — a panel from the toolbar, in the same spot as Historial: one
-  at a time (`leftPanel` in `App.tsx`). Not read-only.
+- `meetings/` — the next meeting above «Te necesita» (`screen/ThreadRows`
+  `NextMeeting`, painted from 15 min before, «Unirse» with a link). A silent
+  Windows toast at 5 min and at the start, only with the office out of view
+  (`meetingToasts.ts`).
+- `artifacts/` — a tab of the threads panel, shown once the office sent the
+  list. Not read-only.
 - Several asks answered in one sentence: Jarvis calls `resolver_pendientes`;
   `server/src/pendingAsks/resolutions.ts` applies them after `UNDO_MS`
   (`askResolutions` / `undoAskResolution` on the wire); a merge is never

@@ -18,7 +18,11 @@
   --color-border: #e8e0d5;
   --color-border-strong: #d6cbbe;
   --color-accent: #d97757;
-  --color-accent-bright: #c4643f;
+  /* As text it must read AA on every light surface (4.8:1 on bg-thumb). */
+  --color-accent-bright: #a94e2c;
+  /* Behind white text (buttons): 5:1, AA in both themes. */
+  --color-accent-solid: #b3532f;
+  --color-accent-solid-hover: #9c4728;
 
   /* The backdrop through the day (dayTint.ts): only the backdrop changes,
      cards and text stay as they are. */
@@ -28,7 +32,7 @@
   /* Text */
   --color-text: #2a2521;
   --color-text-2: #5b534b;
-  --color-text-muted: #8f867c;
+  --color-text-muted: #71675d;
 
   /* Buttons */
   --color-btn-bg: #f4eee6;
@@ -82,7 +86,7 @@
 
   --color-text: #f1e9e0;
   --color-text-2: #c9bdb1;
-  --color-text-muted: #9a8f84;
+  --color-text-muted: #a89c90;
 
   --color-btn-bg: #36302c;
   --color-btn-hover: #423a35;
@@ -137,6 +141,8 @@
   --color-border: var(--color-border);
   --color-border-strong: var(--color-border-strong);
   --color-accent: var(--color-accent);
+  --color-accent-solid: var(--color-accent-solid);
+  --color-accent-solid-hover: var(--color-accent-solid-hover);
   --color-text: var(--color-text);
   --color-text-muted: var(--color-text-muted);
   --color-text-2: var(--color-text-2);
@@ -471,5 +477,26 @@
   }
   .pr-chip-icon {
     color: var(--pr);
+  }
+}
+
+/* A thread at work (screen/ThreadRows.tsx): its ring turns, open at one side.
+   Still with reduced motion or in calm mode. */
+@keyframes thread-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@layer components {
+  .thread-ring {
+    border-right-color: transparent !important;
+  }
+  .thread-spin {
+    animation: thread-spin 1.4s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-spin {
+    animation: none;
   }
 }

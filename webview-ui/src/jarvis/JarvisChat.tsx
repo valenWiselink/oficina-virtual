@@ -175,8 +175,8 @@ export function JarvisChat({
   permissionsOnly?: boolean;
   /** What you write, as it goes (a meeting's note). */
   shapeText?: (text: string) => string;
-  /** Núcleo already shows him (the glass sphere, his name, what he does):
-   *  the header keeps only its buttons. */
+  /** The office header already shows him (the sphere, his name, what he
+   *  does): one thin row keeps only his buttons. */
   bare?: boolean;
 }) {
   const { voice, notice, earsLine, noteText, note, mood, speaks, ears } = state;
@@ -189,52 +189,48 @@ export function JarvisChat({
       return sent;
     });
   };
+  const mute = jarvis && speaks && (
+    <Button
+      size="icon"
+      className="w-32! h-32!"
+      variant="ghost"
+      aria-pressed={voice.muted}
+      aria-label={voice.muted ? 'Que Jarvis hable' : 'Silenciar a Jarvis'}
+      title={voice.muted ? 'Que hable' : 'Silenciarlo'}
+      onClick={() => setJarvisMuted(!voice.muted)}
+    >
+      <span className="material-symbols-sharp text-lg" aria-hidden="true">
+        {voice.muted ? 'volume_off' : 'volume_up'}
+      </span>
+    </Button>
+  );
   return (
     <>
-      <header
-        className={`shrink-0 flex items-start gap-10 px-14 border-b border-border bg-bg-dark ${bare ? 'py-4' : 'py-10'}`}
-      >
-        {bare ? (
-          <div className="flex-1" />
-        ) : (
-          <>
-            <JarvisRing mood={mood} size={30} />
-            <div className="flex-1 min-w-0">
-              <div className="text-2xs font-bold tracking-[0.14em] text-jarvis">JARVIS</div>
-              <p
-                className="m-0 text-xs leading-snug text-text-2 line-clamp-2"
-                title={jarvis ? jarvisLine(jarvis) : undefined}
-              >
-                {jarvis ? jarvisLine(jarvis) : 'No está en la oficina.'}
-              </p>
-            </div>
-          </>
-        )}
-        <div className="shrink-0 flex items-center gap-2 -mr-6">
-          {jarvis && speaks && (
-            <Button
-              size="icon"
-              className="w-32! h-32!"
-              variant="ghost"
-              aria-pressed={voice.muted}
-              aria-label={voice.muted ? 'Que Jarvis hable' : 'Silenciar a Jarvis'}
-              title={voice.muted ? 'Que hable' : 'Silenciarlo'}
-              onClick={() => setJarvisMuted(!voice.muted)}
+      {!bare && (
+        <header className="shrink-0 flex items-start gap-10 px-14 py-10 border-b border-border bg-bg-dark">
+          <JarvisRing mood={mood} size={30} />
+          <div className="flex-1 min-w-0">
+            <div className="text-2xs font-bold tracking-[0.14em] text-jarvis">JARVIS</div>
+            <p
+              className="m-0 text-xs leading-snug text-text-2 line-clamp-2"
+              title={jarvis ? jarvisLine(jarvis) : undefined}
             >
-              <span className="material-symbols-sharp text-lg" aria-hidden="true">
-                {voice.muted ? 'volume_off' : 'volume_up'}
-              </span>
-            </Button>
-          )}
-          {headerButtons}
-        </div>
-      </header>
+              {jarvis ? jarvisLine(jarvis) : 'No está en la oficina.'}
+            </p>
+          </div>
+          <div className="shrink-0 flex items-center gap-2 -mr-6">
+            {mute}
+            {headerButtons}
+          </div>
+        </header>
+      )}
       {jarvis && (
         // It has no card: what a card offers (terminal, Editar, ✕) lives here.
         // Editar relaunches it with its current role.
         // «Hecho» for what it asks lives above the box (JarvisAsk), once.
         <div className="shrink-0 flex flex-wrap items-center gap-4 px-10 py-4 border-b border-border">
           <span className="flex-1" />
+          {bare && mute}
           {actions.onOpenTerminal && (
             <Button size="sm" variant="ghost" onClick={() => actions.onOpenTerminal?.(jarvis.id)}>
               Ver su terminal

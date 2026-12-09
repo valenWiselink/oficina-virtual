@@ -8,9 +8,9 @@ interface DropdownProps {
   children: ReactNode;
   className?: string;
   /**
-   * Cap the panel's height at the room between its anchor and the top of the
-   * viewport. The panel opens upward and the app hides overflow, so content
-   * taller than that room would otherwise be cut off above the screen. The
+   * Cap the panel's height at the room between its anchor and the bottom of
+   * the viewport. The panel opens downward from the header and the app hides
+   * overflow, so content taller than that room would otherwise be cut off. The
    * panel becomes a flex column: give the child that should scroll
    * `min-h-0 overflow-y-auto` and pin the rest with `shrink-0`.
    */
@@ -21,17 +21,16 @@ export function Dropdown({ isOpen, children, className = '', fitViewport = false
   const panelRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
 
-  // Measured rather than expressed in CSS: the anchor sits at a different
-  // height on every shell (desktop toolbar, phone card bar above a software
-  // keyboard, a short VS Code panel), and only its live position says how
-  // much room is left. The panel's bottom edge is pinned to the anchor, so
-  // its own bottom is that room whatever height it currently has.
+  // Measured rather than expressed in CSS: only the anchor's live position
+  // (and a software keyboard) says how much room is left below it. The
+  // panel's top edge is pinned to the anchor, whatever height it has.
   useLayoutEffect(() => {
     if (!isOpen || !fitViewport) return;
     const measure = () => {
       const panel = panelRef.current;
       if (!panel) return;
-      const room = panel.getBoundingClientRect().bottom - DROPDOWN_VIEWPORT_MARGIN_PX;
+      const bottom = window.visualViewport?.height ?? window.innerHeight;
+      const room = bottom - panel.getBoundingClientRect().top - DROPDOWN_VIEWPORT_MARGIN_PX;
       setMaxHeight(Math.max(0, Math.floor(room)));
     };
     measure();
@@ -46,7 +45,7 @@ export function Dropdown({ isOpen, children, className = '', fitViewport = false
   if (!isOpen) return null;
 
   return (
-    <div className="absolute bottom-full left-0 pb-10 z-10">
+    <div className="absolute top-full right-0 pt-8 z-30">
       <div
         ref={panelRef}
         style={fitViewport ? { maxHeight } : undefined}
