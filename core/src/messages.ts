@@ -681,6 +681,7 @@ export interface PrStatusChanged {
   state: PrState;
   title?: string;
   mergedAt?: string;
+  draft?: boolean;
 }
 
 export type PrState = 'open' | 'merged' | 'closed';
@@ -695,6 +696,7 @@ export interface PrStatus {
   state: PrState;
   title?: string;
   mergedAt?: string;
+  draft?: boolean;
 }
 
 export interface AgentChat {
@@ -831,19 +833,19 @@ export interface LaunchAgent {
   hueShift?: number;
   prompt?: string;
   model?: string;
-  effort?: AnonymousSchema_382;
-  supervision?: AnonymousSchema_383;
+  effort?: AnonymousSchema_384;
+  supervision?: AnonymousSchema_385;
 }
 
-export type AnonymousSchema_382 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type AnonymousSchema_384 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-export interface AnonymousSchema_383 {
-  kind: AnonymousSchema_384;
+export interface AnonymousSchema_385 {
+  kind: AnonymousSchema_386;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_384 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_386 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface FocusAgent {
   type: 'focusAgent';
@@ -892,16 +894,16 @@ export interface SetAgentRun {
 export interface SetSupervision {
   type: 'setSupervision';
   id: number;
-  scope: AnonymousSchema_409;
+  scope: AnonymousSchema_411;
 }
 
-export interface AnonymousSchema_409 {
-  kind: AnonymousSchema_410;
+export interface AnonymousSchema_411 {
+  kind: AnonymousSchema_412;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_410 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_412 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface SupervisionTeam {
   type: 'supervisionTeam';

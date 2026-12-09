@@ -18,6 +18,7 @@ export function applyPrMessage(
   const status: PrStatus = { url: msg.url, state: msg.state as PrStatus['state'] };
   if (typeof msg.title === 'string') status.title = msg.title;
   if (typeof msg.mergedAt === 'string') status.mergedAt = msg.mergedAt;
+  if (msg.draft === true) status.draft = true;
   const before = current.get(status.url);
   const next = new Map(current);
   next.set(status.url, status);

@@ -24,7 +24,7 @@ const MAX_FAILURES = 5;
 
 /** What one `gh pr view` said: a state, or why it could not. */
 export type GhAnswer =
-  | { ok: true; state: PrState; title?: string; mergedAt?: string }
+  | { ok: true; state: PrState; title?: string; mergedAt?: string; draft?: boolean }
   | { ok: false; fatal: boolean; reason: string };
 
 export type GhRunner = (url: string) => Promise<GhAnswer>;
@@ -32,7 +32,12 @@ export type GhRunner = (url: string) => Promise<GhAnswer>;
 /** Turn gh's JSON (state OPEN/MERGED/CLOSED) into our status fields. */
 export function parseGhView(stdout: string): GhAnswer {
   try {
-    const raw = JSON.parse(stdout) as { state?: unknown; title?: unknown; mergedAt?: unknown };
+    const raw = JSON.parse(stdout) as {
+      state?: unknown;
+      title?: unknown;
+      mergedAt?: unknown;
+      isDraft?: unknown;
+    };
     const state = String(raw.state ?? '').toLowerCase();
     if (state !== 'open' && state !== 'merged' && state !== 'closed') {
       return { ok: false, fatal: false, reason: `unexpected state ${String(raw.state)}` };
@@ -42,6 +47,7 @@ export function parseGhView(stdout: string): GhAnswer {
       state,
       title: typeof raw.title === 'string' ? raw.title : undefined,
       mergedAt: typeof raw.mergedAt === 'string' && raw.mergedAt ? raw.mergedAt : undefined,
+      draft: state === 'open' && raw.isDraft === true ? true : undefined,
     };
   } catch {
     return { ok: false, fatal: false, reason: 'unreadable gh output' };
@@ -61,7 +67,7 @@ export const runGh: GhRunner = (url) =>
   new Promise((resolve) => {
     execFile(
       'gh',
-      ['pr', 'view', url, '--json', 'state,mergedAt,title'],
+      ['pr', 'view', url, '--json', 'state,mergedAt,title,isDraft'],
       { timeout: GH_TIMEOUT_MS, windowsHide: true, shell: false },
       (err, stdout, stderr) => {
         if (err) resolve(classifyGhError((err as NodeJS.ErrnoException).code, String(stderr)));
@@ -155,7 +161,11 @@ export class PrWatch {
     const status: PrStatus = { url, state: answer.state };
     if (answer.title) status.title = answer.title;
     if (answer.mergedAt) status.mergedAt = answer.mergedAt;
+    if (answer.draft) status.draft = true;
     this.statuses.set(url, status);
-    if (previous?.state !== status.state) this.deps.onStatus(status, previous?.state);
+    // A draft marked ready (or back) is news too: the chat paints it apart.
+    if (previous?.state !== status.state || !previous.draft !== !status.draft) {
+      this.deps.onStatus(status, previous?.state);
+    }
   }
 }

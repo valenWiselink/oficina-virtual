@@ -4,6 +4,7 @@ import type { HookProvider } from '../../core/src/provider.js';
 import { chatItemsOf } from './agentChat.js';
 import { identityMessage, observeIdentity } from './agentIdentity.js';
 import type { AgentStateStore } from './agentStateStore.js';
+import { notePrUrls } from './chatPrUrls.js';
 import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
 import { updateContextUsage } from './contextUsage.js';
 import { isInterruption, isSyntheticUser } from './resumeState.js';
@@ -156,7 +157,10 @@ export function processTranscriptLine(
 
     // -- Chat view: what was said, as it is written --
     const chat = chatItemsOf(record);
-    if (chat.length > 0) agents.broadcast({ type: 'agentChatAppend', id: agentId, items: chat });
+    if (chat.length > 0) {
+      notePrUrls(chat);
+      agents.broadcast({ type: 'agentChatAppend', id: agentId, items: chat });
+    }
 
     // Resilient content extraction: support both record.message.content and record.content
     // Claude Code may change the JSONL structure across versions

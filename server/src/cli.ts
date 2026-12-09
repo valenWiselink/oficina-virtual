@@ -14,6 +14,7 @@ import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { ArtifactWatch } from './artifacts/artifactWatch.js';
 import { CalendarWatch } from './calendar/calendarWatch.js';
+import { chatPrUrls, onNewChatPr } from './chatPrUrls.js';
 import {
   getHooksConsent,
   getHooksEnabled,
@@ -290,8 +291,11 @@ async function main(): Promise<void> {
     for (const root of claudeProvider.getAllSessionRoots?.() ?? []) dayLog.readRecapsFrom(root);
     runtime.prWatch = watchAgentPrs(store, runtime.dayLog, {
       terminalOf: (id) => ptyManager.get(id),
-      more: () => runtime.pendingAsks?.prUrls() ?? [],
+      more: () => [...(runtime.pendingAsks?.prUrls() ?? []), ...chatPrUrls()],
     });
+    // A PR first named in a chat is asked about now, not at the next round.
+    const prWatch = runtime.prWatch;
+    onNewChatPr(() => void prWatch.tick());
     // The plan's usage limits, read from the office's status line (opt-in).
     runtime.usageLimits = new UsageLimitsWatch({
       broadcast: (message) => store.broadcast({ ...message }),
