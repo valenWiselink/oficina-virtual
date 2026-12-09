@@ -1,9 +1,6 @@
 import type { ReplyChoices } from '../../../core/src/messages.js';
 import type { AgentView } from './agentViews.js';
 
-/** From this context use on, the card offers "Compactar". */
-export const COMPACT_FROM_PCT = 85;
-
 /**
  * Quick replies fit a finished turn or a "te toca": not a held permission or
  * a question (those block on their own prompt, where typed text would land in

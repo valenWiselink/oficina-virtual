@@ -1,10 +1,11 @@
 # Oficina virtual — reference
 
-A local web app to manage Claude Code agents: a board (by state), a live graph
-(who works with whom, sub-agents, workflow "juntas"), today's history, and each
-agent's terminal or chat docked beside them. Fork of Pixel Agents (MIT): the
-pixel-art office, the layout editor and the VS Code extension are gone; the
-standalone server and its agent tracking remain.
+A local web app to manage Claude Code agents: Núcleo (Jarvis's chat in the
+middle, what needs you on the left, what is under way on the right), today's
+history, and each agent's terminal or chat docked beside them. Fork of Pixel
+Agents (MIT): the pixel-art office, the layout editor, the VS Code extension,
+and since 2026-12-08 the board, the graph, the Asistente and the workspaces
+are gone; the standalone server and its agent tracking remain.
 
 The UI copy is Rioplatense Spanish (voseo: "Elegí", "Te toca"). Code, comments,
 commit messages and this file are English.
@@ -90,7 +91,7 @@ The pre-push hook only checks that `messages.ts` matches `asyncapi.yaml`.
 - `transcriptParser.ts`, `fileWatcher.ts`, `subagentWatch.ts` — read the
   Claude Code JSONL transcripts (`~/.claude/projects/<dir>/<session>.jsonl`).
 - `workflowWatch.ts` — workflow runs (`<session>/subagents/workflows/<run>/journal.jsonl`)
-  announced as sub-agents, so juntas show in the graph.
+  announced as sub-agents, so juntas show as sub-agents.
 - `agentIdentity.ts` — name, branch, ticket, tasks, "te toca" (an explicit
   `Te toca:` line, else PR links), background work (its end is a
   `<task-notification>`, also when it only arrives queued mid-turn as a
@@ -261,24 +262,23 @@ The pre-push hook only checks that `messages.ts` matches `asyncapi.yaml`.
   `snoozePendingAsk` takes `until` (ms, up to 30 days) besides `minutes`.
 - `terminal/` — PTYs (`@lydell/node-pty`, prebuilt) streamed to the browser.
 
-Agent tracking also still loads the old office assets and layout: the
-webview's `OfficeState` (office/engine) is kept as the character registry
-(ids, palettes, sub-agents), though nothing draws the office anymore.
+Nothing is drawn: the server sends no sprites, layout or seats. Each agent
+keeps a palette and hue (`agentMeta` in `existingAgents`), shown as a colour
+swatch (`views/agentColor.ts`). The handshake ends with `officeReady`, after
+the agents, so loading never shows an empty office. On its first start a new
+office prunes the drawn office's keys from `config.json`
+(`pruneDeadConfig`), keeping a copy in `config.json.antes-de-limpiar`; the
+page drops the gone screens' `localStorage` keys (`storageCleanup.ts`).
 
 ## Webview (webview-ui/src)
 
 - `App.tsx` — composition root.
 - `views/` — `agentViews.ts` turns state into `AgentView`s (kind: needs /
-  work / meet / research / think / done / idle); `BoardView`, `BoardCard`
-  (`cardTravel.ts` slides a card to its new column with FLIP and
-  `element.animate`; never in calm mode or with reduced motion);
-  the graph: `GraphView`, `useGraphCanvas` (camera, gestures, minimap),
-  `graphScene` (layout, drawing), `graphDraw` (procedural Clawd), `graphSim`.
-  Núcleo, the graph and the Asistente show only agents that run in the
-  office (`views/inOffice.ts`: `inOfficeOnly` by `canSetRun`,
-  `showsOfficeOnly` for the workspace tabs' counts); VS Code and
-  desktop-app sessions stay on the board, and Jarvis's `equipo` lists them
-  apart («No corren en la oficina»). One of them that waits on Valentín
+  work / meet / research / think / done / idle). `agents/agentRegistry.ts`
+  keeps ids, palettes and sub-agents. Núcleo (`nucleo/`) shows only agents
+  that run in the office (`views/inOffice.ts`: `inOfficeOnly` by
+  `canSetRun`); Jarvis's `equipo` lists the others apart («No corren en la
+  oficina»). One of them that waits on Valentín
   (permission, question, «Te toca:») never goes to «Te necesita»
   (`views/outsideWaits.ts`): «Terminó», «Te espera en la app de Claude».
 - `components/TerminalDrawer.tsx` and friends — the docked panel: agent tabs,
@@ -304,46 +304,19 @@ webview's `OfficeState` (office/engine) is kept as the character registry
   sounds itself. The sparkle ("Hecho", a merge) is decoration: off in calm mode.
 - `onboarding/` — first-run welcome (checks, hooks consent, folder, first
   agent) and the guided tour (`data-tour` marks on its targets).
-- `meetings/` — the next meeting as a chip beside the workspace tabs
+- `meetings/` — the next meeting as a chip at the top of the office
   (`OfficeTopRow`): the next one neutral, a countdown from 15 min before, painted
   with «Unirse» while you should be in it, until it ends or you dismiss it. A
   `quiet` meeting (free time, not accepted, just you with no link, 4 h or more) is
   listed but never painted or announced. A silent Windows toast at 5 min and at
   the start, only with the office out of view. A click opens the list at the far
-  left: the board keeps a column for it (`useMeetingsInset`), so it never covers
-  «Te necesita»; under 760 px it opens over the board. z-10: Historial and Jarvis
-  open above it.
+  left. z-10: Historial and Jarvis open above it.
 - `artifacts/` — a panel from the toolbar, in the same spot as Historial: one
-  at a time (`leftPanel` in `App.tsx`). Not in the phone shell or read-only.
-- `asistente/` — the «Asistente» view (design C «Momentos», 2026-11-11; view
-  id `control` kept so a remembered choice still works): Jarvis's chat in the
-  middle; in «Decidir» the pending asks as cards right above its box
-  (`DecisionHand`, buttons from `now/AskActions.tsx`), the team on the left
-  with its last half hour (`TeamColumn`, from the day log) and «Lo que viene»
-  on the right (`ComingColumn`: today, later, answered, published today,
-  closed). «Escribir» folds everything into the conversation. «Reunión» (a
-  calendar meeting under way, not «sin aviso»): Jarvis hushed
-  (`setJarvisHushed`, your «Silenciar» untouched), only cards that hold an
-  agent back or are due by its end, agents needing you on top, and what you
-  write goes as «[Nota de la reunión «X»] …». «Cierre del día» (from 19:00):
-  what is left for tomorrow, closing the finished agents in one go, and the
-  day's story (`DayStoryView`). The office picks the moment
-  (`asistenteRules.ts`: meeting > 19:00 > something waiting > nothing;
-  writing in Jarvis's box folds into «Escribir» except in a meeting); one
-  picked by hand holds until that situation changes (`oficina.momento`,
-  `{moment, base}`), and «Automático» gives it back. Several asks answered in
-  one sentence: Jarvis calls `resolver_pendientes`; `server/src/pendingAsks/
-resolutions.ts` shows them as «Lo tomé así» (`askResolutions`, privileged)
-  with «Deshacer» (`undoAskResolution`) and applies them after `UNDO_MS`; a
-  merge is never applied by voice, only by `HoldButton` (held 1.2 s), which
-  runs the usual `mergePendingAsk`. A meeting moment also starts «Modo foco»
-  until it ends (`startMeetingFocus`; the banner and its summary say
-  «reunión»), ended early only if you leave the moment by hand. Under 900px
-  of office the cards become `DecisionStack`: one at a time, swipe right for
-  its main answer (`usePrimaryAction`, never a merge), left for the next.
-  Under 768px the phone shell has no Asistente (as Control before). Jarvis's own «Te toca:»
-  is a card there, so its strip above the box shows only permissions. The
-  toolbar's «Pendientes» count takes you here.
+  at a time (`leftPanel` in `App.tsx`). Not read-only.
+- Several asks answered in one sentence: Jarvis calls `resolver_pendientes`;
+  `server/src/pendingAsks/resolutions.ts` applies them after `UNDO_MS`
+  (`askResolutions` / `undoAskResolution` on the wire); a merge is never
+  applied by voice.
 - `history/`, `permissions/`, `handoff/`, `effects/`, `identity/`.
 - `components/ui/` — Button, Modal, Switch, TextInput, Dropdown.
 

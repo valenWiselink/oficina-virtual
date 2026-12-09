@@ -180,8 +180,6 @@ export const STANDALONE_TOKEN_FILE_NAME = 'standalone-token';
 
 // ── Layout/Config Persistence ──────────────────────────────
 export const LAYOUT_FILE_DIR = '.pixel-agents';
-export const LAYOUT_FILE_NAME = 'layout.json';
-export const LAYOUT_REVISION_KEY = 'layoutRevision';
 export const CONFIG_FILE_NAME = 'config.json';
 
 // ── Avatar Customization ────────────────────────────────────

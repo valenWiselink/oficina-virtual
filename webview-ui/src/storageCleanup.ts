@@ -5,6 +5,7 @@
  */
 const GONE_KEYS = [
   'oficina.atuendos',
+  'oficina.dias',
   'oficina.espacios',
   'oficina.espaciosVisibles',
   'oficina.jarvisAlto',
@@ -15,6 +16,7 @@ const GONE_KEYS = [
   'oficina.prAvisado',
   'oficina.presentacion',
   'oficina.presentacionSonido',
+  'oficina.racha',
   'oficina.resumen',
   'oficina.saludoDelGrafo',
   'oficina.semana',

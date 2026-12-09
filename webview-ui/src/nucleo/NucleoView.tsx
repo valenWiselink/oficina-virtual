@@ -374,10 +374,11 @@ export function NucleoView({
 
   return (
     <div
-      // pt-52: the tabs and the next meeting; pb-80: the toolbar.
-      className="absolute inset-0 grid gap-24 p-14 pt-52 pb-80 grid-cols-1 @min-[1100px]:grid-cols-[minmax(260px,300px)_minmax(0,1fr)_minmax(220px,270px)]"
+      // pt-52: the next meeting; pb-80: the toolbar. Narrow (a phone): one
+      // scrolling column, what needs you first, then Jarvis, then the rest.
+      className="absolute inset-0 flex flex-col overflow-y-auto gap-24 p-14 pt-52 pb-80 @min-[1100px]:grid @min-[1100px]:overflow-hidden @min-[1100px]:grid-cols-[minmax(260px,300px)_minmax(0,1fr)_minmax(220px,270px)]"
     >
-      <div className="min-h-0 hidden @min-[1100px]:flex">
+      <div className="shrink-0 flex flex-col @min-[1100px]:min-h-0 @min-[1100px]:shrink">
         <NeedsColumn
           views={others}
           actions={actions}
@@ -388,7 +389,7 @@ export function NucleoView({
       </div>
       <section
         aria-label="Jarvis"
-        className="min-h-0 min-w-0 flex flex-col items-stretch gap-8 bg-bg rounded-xl px-10 pt-10 pb-10 overflow-hidden"
+        className="shrink-0 h-[min(640px,85vh)] min-w-0 flex flex-col items-stretch gap-8 bg-bg rounded-xl px-10 pt-10 pb-10 overflow-hidden @min-[1100px]:h-auto @min-[1100px]:min-h-0 @min-[1100px]:shrink"
         // Reading as the events bubble: a key in his box makes him lean in.
         onInput={() => {
           presence.current?.key();
@@ -416,7 +417,7 @@ export function NucleoView({
           />
         </div>
       </section>
-      <div className="min-h-0 hidden @min-[1100px]:flex">
+      <div className="shrink-0 flex flex-col @min-[1100px]:min-h-0 @min-[1100px]:shrink">
         <UnderwayColumn
           views={others}
           outside={outside}

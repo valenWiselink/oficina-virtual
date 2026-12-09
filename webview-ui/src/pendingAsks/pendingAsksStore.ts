@@ -47,11 +47,6 @@ export function takeBackPendingAsk(id: string): void {
   transport.send({ type: 'takeBackPendingAsk', id });
 }
 
-/** «Sigue pendiente»: it only looked done. */
-export function keepPendingAsk(id: string): void {
-  transport.send({ type: 'keepPendingAsk', id });
-}
-
 /** «Posponer» until a moment (ms): «mañana a la mañana», after a meeting. */
 export function snoozePendingAskUntil(id: string, until: number): void {
   transport.send({ type: 'snoozePendingAsk', id, until });

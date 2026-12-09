@@ -52,10 +52,3 @@ export function displayName(
     fallback.directoryName;
   return name ? clip(name, NAME_MAX_CHARS) : undefined;
 }
-
-/** "3/7" over the agent's task list, or undefined without one. */
-export function taskProgress(id: number): string | undefined {
-  const tasks = identities.get(id)?.tasks ?? [];
-  if (tasks.length === 0) return undefined;
-  return `${tasks.filter((t) => t.status === 'completed').length}/${tasks.length}`;
-}
