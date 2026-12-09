@@ -60,7 +60,7 @@
     "@types/node": "26.x",
     "@types/pngjs": "^6.0.5",
     "@types/ws": "^8.18.2",
-    "electron": "44.9.0",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",
     "esbuild": "^0.28.2",
