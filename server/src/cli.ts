@@ -4,7 +4,6 @@
  * Standalone CLI entry point: `npx pixel-agents`
  *
  * Starts the Fastify server in standalone mode with SPA serving and WebSocket.
- * Loads all assets (PNGs -> SpriteData) on startup and caches in memory.
  * Each connecting WebSocket client receives the full state on webviewReady.
  */
 
@@ -14,19 +13,12 @@ import { agentLooks } from './agentLooks.js';
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { ArtifactWatch } from './artifacts/artifactWatch.js';
-import {
-  buildAssetCache,
-  loadAllCharacters,
-  loadAllFurniture,
-  loadAllPets,
-} from './assetReload.js';
 import { CalendarWatch } from './calendar/calendarWatch.js';
-import type { AssetCache, ReloadAssetsSideEffect } from './clientMessageHandler.js';
 import {
   getHooksConsent,
   getHooksEnabled,
   grantHooksConsent,
-  readConfig,
+  pruneDeadConfig,
 } from './configPersistence.js';
 import {
   MAX_PORT,
@@ -253,26 +245,17 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // dist/ contains both the CLI bundle and the assets/ + webview/ directories
+  // dist/ holds the CLI bundle and the webview/ directory
   const distRoot = __dirname;
   const packageRoot = path.dirname(distRoot);
   const staticDir = path.join(distRoot, 'webview');
 
-  // ── Load assets on startup (same pipeline as VS Code extension) ──
-  // External asset directories are merged at startup too, so directories added
-  // in a previous session survive a restart. buildAssetCache is the shared
-  // loader used by both the standalone server and the VS Code adapter.
-  console.log('[Pixel Agents] Loading assets...');
-  const assetCache: AssetCache = await buildAssetCache(
-    distRoot,
-    readConfig().externalAssetDirectories,
-  );
-  const charCount = assetCache.characters?.characters.length ?? 0;
-  const petCount = assetCache.pets?.pets.length ?? 0;
-  const furnitureCount = assetCache.furniture?.catalog.length ?? 0;
-  console.log(
-    `[Pixel Agents] Assets loaded: ${charCount} characters, ${petCount} pets, ${furnitureCount} furniture items`,
-  );
+  // The drawn office's settings leave config.json once (a copy stays beside it).
+  if (pruneDeadConfig()) {
+    console.log(
+      '[Pixel Agents] config.json: saqué lo de la oficina dibujada (copia en config.json.antes-de-limpiar)',
+    );
+  }
 
   // ── Store + adapter (shared settings + standalone-scoped agents/seats) ──
   const store = new AgentStateStore();
@@ -450,43 +433,6 @@ async function main(): Promise<void> {
       }
     };
 
-    // onReloadAssets side effect: re-run the shared loaders (bundled + external
-    // dirs) after an external-asset-directory change, then re-broadcast the
-    // updated sprites to the requesting client. Mutates the assetCache object in
-    // place so already-open sockets (which captured the same reference) and
-    // future webviewReady handshakes both observe the new assets. Only
-    // characters/pets/furniture can come from external dirs, so only those three
-    // are reloaded and re-sent (mirrors the VS Code reload path).
-    const onReloadAssets: ReloadAssetsSideEffect = async (send): Promise<void> => {
-      const externalDirs = readConfig().externalAssetDirectories;
-      const [characters, pets, furniture] = await Promise.all([
-        loadAllCharacters(distRoot, externalDirs),
-        loadAllPets(distRoot, externalDirs),
-        loadAllFurniture(distRoot, externalDirs),
-      ]);
-      assetCache.characters = characters;
-      assetCache.pets = pets;
-      assetCache.furniture = furniture;
-      if (characters) {
-        send({ type: 'characterSpritesLoaded', characters: characters.characters });
-      }
-      if (pets) {
-        send({
-          type: 'petSpritesLoaded',
-          pets: pets.pets,
-          petNames: pets.manifests.map((m) => m.name),
-        });
-      }
-      if (furniture) {
-        send({
-          type: 'furnitureAssetsLoaded',
-          catalog: furniture.catalog,
-          sprites: Object.fromEntries(furniture.sprites),
-        });
-      }
-      console.log('[Pixel Agents] Assets reloaded (external directory change)');
-    };
-
     const config = await server.start({
       store,
       runtime,
@@ -494,9 +440,7 @@ async function main(): Promise<void> {
       host: args.host,
       port: args.port,
       staticDir,
-      assetCache,
       onSetHooksEnabled,
-      onReloadAssets,
       ptyManager,
       permissionBroker,
       // Jarvis reads Valentín's open asks with every message (his own hook).

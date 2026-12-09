@@ -57,7 +57,6 @@ export interface DirectorySaved {
 
 interface ExtensionMessageState {
   agents: number[];
-  selectedAgent: number | null;
   agentTools: Record<number, ToolActivity[]>;
   agentStatuses: Record<number, string>;
   /** Agents whose last turn ended awaiting user input (vs a plain done). */
@@ -129,7 +128,6 @@ const lastStatus = new Map<number, string>();
 
 export function useExtensionMessages(getRegistry: () => AgentRegistry): ExtensionMessageState {
   const [agents, setAgents] = useState<number[]>([]);
-  const [selectedAgent, setSelectedAgent] = useState<number | null>(null);
   const [agentTools, setAgentTools] = useState<Record<number, ToolActivity[]>>({});
   const [agentStatuses, setAgentStatuses] = useState<Record<number, string>>({});
   const [agentAwaitingInput, setAgentAwaitingInput] = useState<Record<number, boolean>>({});
@@ -222,10 +220,6 @@ export function useExtensionMessages(getRegistry: () => AgentRegistry): Extensio
         const teammateParentId = msg.parentAgentId as number | undefined;
         const teamName = msg.teamName as string | undefined;
         setAgents((prev) => (prev.includes(id) ? prev : [...prev, id]));
-        // Don't auto-select teammates (keep focus on lead)
-        if (!isTeammate) {
-          setSelectedAgent(id);
-        }
         if (isTeammate && teammateParentId !== undefined) {
           // Teammate: the lead's colour and directory (it runs in the lead's
           // workspace). Its name shows via agentName (teamRoleLabel).
@@ -249,7 +243,6 @@ export function useExtensionMessages(getRegistry: () => AgentRegistry): Extensio
       } else if (msg.type === 'agentClosed') {
         const id = msg.id as number;
         setAgents((prev) => prev.filter((a) => a !== id));
-        setSelectedAgent((prev) => (prev === id ? null : prev));
         // Drop the drawer tab too. terminalSessionClosed normally does this, but
         // an agent can be removed without its PTY ever reporting an exit (e.g.
         // stale cleanup), and a tab for a gone agent would attach to nothing.
@@ -397,9 +390,6 @@ export function useExtensionMessages(getRegistry: () => AgentRegistry): Extensio
         }
         os.setAgentTool(id, null);
         os.clearPermissionBubble(id);
-      } else if (msg.type === 'agentSelected') {
-        const id = msg.id as number;
-        setSelectedAgent(id);
       } else if (msg.type === 'agentStatus') {
         const id = msg.id as number;
         const status = msg.status as string;
@@ -663,7 +653,6 @@ export function useExtensionMessages(getRegistry: () => AgentRegistry): Extensio
 
   return {
     agents,
-    selectedAgent,
     agentTools,
     agentStatuses,
     agentAwaitingInput,

@@ -6,11 +6,7 @@ import * as path from 'path';
 
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type {
-  AssetCache,
-  ReloadAssetsSideEffect,
-  SetHooksEnabledSideEffect,
-} from './clientMessageHandler.js';
+import type { SetHooksEnabledSideEffect } from './clientMessageHandler.js';
 import {
   SERVER_JSON_DIR,
   SERVER_JSON_NAME,
@@ -70,9 +66,7 @@ export class PixelAgentsServer {
     host?: string;
     port?: number;
     staticDir?: string;
-    assetCache?: AssetCache;
     onSetHooksEnabled?: SetHooksEnabledSideEffect;
-    onReloadAssets?: ReloadAssetsSideEffect;
     ptyManager?: PtySessionManager;
     /** Holds PermissionRequest hooks for approval from the office (standalone). */
     permissionBroker?: PermissionBroker;
@@ -143,10 +137,8 @@ export class PixelAgentsServer {
       store: store!,
       runtime: options?.runtime,
       staticDir: options?.staticDir,
-      assetCache: options?.assetCache,
       onHookEvent: (providerId, event) => this.callback?.(providerId, event),
       onSetHooksEnabled: options?.onSetHooksEnabled,
-      onReloadAssets: options?.onReloadAssets,
       ptyManager: options?.ptyManager,
       permissionBroker: options?.permissionBroker,
       promptContext: options?.promptContext,

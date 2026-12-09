@@ -6,7 +6,6 @@ import { identityMessage, observeIdentity } from './agentIdentity.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
 import { updateContextUsage } from './contextUsage.js';
-import { fileOpOf } from './fileLinks.js';
 import { isInterruption, isSyntheticUser } from './resumeState.js';
 import { updateSessionSpend } from './sessionSpend.js';
 import { hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
@@ -250,9 +249,6 @@ export function processTranscriptLine(
                 permissionActive: agent.permissionSent,
                 runInBackground,
                 isTeammateSpawn: isTeammateSpawn || undefined,
-                // Which file a Read/Write/Edit touches: SubagentWatch uses it
-                // to spot hand-offs between the subagents of one meeting.
-                fileOp: fileOpOf(toolName, block.input) ?? undefined,
               });
             }
           }

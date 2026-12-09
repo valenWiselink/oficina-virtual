@@ -6,16 +6,9 @@ import { buildAgentDiagnostics } from './agentDiagnostics.js';
 import { cleanEffort, cleanModel, editAgent, setAgentRun, setSupervision } from './agentEdits.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
 import { saveChatImage } from './chatImages.js';
 import { claudeStatus, claudeTheme } from './claudeCheck.js';
-import {
-  getHooksConsent,
-  getHooksEnabled,
-  readConfig,
-  setHooksEnabled,
-  writeConfig,
-} from './configPersistence.js';
+import { getHooksConsent, getHooksEnabled, setHooksEnabled } from './configPersistence.js';
 import { HUE_SHIFT_MAX_DEG, PALETTE_COUNT, TERMINAL_REQUIRES_TOKEN_REASON } from './constants.js';
 import { cleanFacts, savedDaySummary, writeDaySummary } from './daySummary.js';
 import {
@@ -26,7 +19,6 @@ import {
 import { collectDirectorySuggestions } from './directorySuggestions.js';
 import { pickFolder } from './folderPicker.js';
 import { hostDirectory } from './hostDirectory.js';
-import { loadLayout, readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { openInExplorer, resolveLocalPath } from './openPath.js';
 import type { PermissionBroker } from './permissionBroker.js';
 import { pendingPermissionMessage } from './permissionMessages.js';
@@ -57,32 +49,11 @@ export type SetHooksEnabledSideEffect = (
   enabled: boolean,
 ) => Promise<void> | void;
 
-/**
- * Reload server-side assets after an external-asset-directory change and
- * re-broadcast the updated sprites to the requesting client. Provided by cli.ts,
- * which owns the dist root needed to re-run the loaders.
- */
-export type ReloadAssetsSideEffect = (send: WsSend) => Promise<void> | void;
-
-/** Cached assets loaded at server startup. Sent to each WebSocket client on webviewReady. */
-export interface AssetCache {
-  characters: LoadedCharacterSprites | null;
-  pets: LoadedPetSprites | null;
-  floorTiles: string[][][] | null;
-  wallTiles: string[][][][] | null;
-  carpetTiles: string[][][][] | null;
-  furniture: LoadedAssets | null;
-  defaultLayout: Record<string, unknown> | null;
-}
-
 export interface ClientMessageContext {
   store: AgentStateStore;
   runtime?: AgentRuntime;
-  cache: AssetCache | null;
   /** Install/uninstall hooks side effect. Needs server url+token known only to cli.ts. */
   onSetHooksEnabled?: SetHooksEnabledSideEffect;
-  /** Reload assets after an external-asset-directory change. Needs the dist root, known only to cli.ts. */
-  onReloadAssets?: ReloadAssetsSideEffect;
   /**
    * Whether this client may change ANYTHING. An unprivileged client is
    * read-only: it may load and watch the office (`webviewReady`) and every
@@ -101,12 +72,8 @@ export interface ClientMessageContext {
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
 const KEY_SOUND_ENABLED = 'pixel-agents.soundEnabled';
-const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
-const KEY_ALWAYS_SHOW_LABELS = 'pixel-agents.alwaysShowLabels';
-const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
 const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 const KEY_HOOKS_INFO_SHOWN = 'pixel-agents.hooksInfoShown';
-const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
 const KEY_BYPASS_PERMISSIONS = 'pixel-agents.bypassPermissions';
 const KEY_BACKGROUND_AGENTS = 'pixel-agents.backgroundAgents';
 const KEY_SPANISH_TERMINAL = 'pixel-agents.spanishTerminal';
@@ -149,7 +116,7 @@ export function handleClientMessage(
   send: WsSend,
   ctx: ClientMessageContext,
 ): void {
-  const { store, runtime, cache } = ctx;
+  const { store, runtime } = ctx;
   const adapter = store.getAdapter();
 
   // Tokenless is read-only. Refused HERE, once, rather than per message, so a
@@ -422,66 +389,8 @@ export function handleClientMessage(
       send({ type: 'agentDiagnostics', agents: buildAgentDiagnostics(store) });
       break;
 
-    case 'saveLayout':
-      if (msg.layout) {
-        writeLayoutToFile(msg.layout as Record<string, unknown>);
-      }
-      break;
-
-    case 'saveAgentSeats':
-      if (msg.seats) {
-        const seats = msg.seats as Record<
-          string,
-          { palette?: number; hueShift?: number; seatId?: string }
-        >;
-        // Sync palette/hueShift back to AgentState so existingAgents stays
-        // consistent across reconnects. Validate ranges to keep a remote
-        // client (or a hand-edited payload) from corrupting the stored
-        // values with out-of-range inputs that would render as a glitch.
-        // Palette ceiling is dynamic: external asset directories can add
-        // char_N.png beyond the bundled 6, so read the count from the asset
-        // cache instead of hardcoding PALETTE_COUNT.
-        const paletteCount = cache?.characters?.characters.length ?? PALETTE_COUNT;
-        for (const [idStr, meta] of Object.entries(seats)) {
-          const id = Number(idStr);
-          const agent = store.get(id);
-          if (agent) {
-            if (
-              meta.palette !== undefined &&
-              Number.isInteger(meta.palette) &&
-              meta.palette >= 0 &&
-              meta.palette < paletteCount
-            ) {
-              agent.palette = meta.palette;
-            }
-            if (
-              meta.hueShift !== undefined &&
-              Number.isInteger(meta.hueShift) &&
-              meta.hueShift >= 0 &&
-              meta.hueShift <= HUE_SHIFT_MAX_DEG
-            ) {
-              agent.hueShift = meta.hueShift;
-            }
-          }
-        }
-        adapter?.saveSeats(seats);
-      }
-      break;
-
     case 'setSoundEnabled':
       adapter?.setSetting(KEY_SOUND_ENABLED, msg.enabled);
-      break;
-
-    case 'setLastSeenVersion':
-      adapter?.setSetting(KEY_LAST_SEEN_VERSION, msg.version as string);
-      break;
-
-    case 'setAlwaysShowLabels':
-      adapter?.setSetting(KEY_ALWAYS_SHOW_LABELS, msg.enabled);
-      break;
-
-    case 'setGhostHeadlessAgents':
-      adapter?.setSetting(KEY_GHOST_HEADLESS_AGENTS, msg.enabled);
       break;
 
     case 'setWatchAllSessions': {
@@ -517,47 +426,6 @@ export function handleClientMessage(
     case 'setHooksInfoShown':
       adapter?.setSetting(KEY_HOOKS_INFO_SHOWN, true);
       break;
-
-    case 'addExternalAssetDirectory': {
-      const newPath = msg.path as string | undefined;
-      if (!newPath) break;
-      const cfg = readConfig();
-      if (!cfg.externalAssetDirectories.includes(newPath)) {
-        cfg.externalAssetDirectories.push(newPath);
-        writeConfig(cfg);
-      }
-      send({ type: 'externalAssetDirectoriesUpdated', dirs: cfg.externalAssetDirectories });
-      void ctx.onReloadAssets?.(send);
-      break;
-    }
-
-    case 'removeExternalAssetDirectory': {
-      const removePath = msg.path as string | undefined;
-      if (!removePath) break;
-      const cfg = readConfig();
-      cfg.externalAssetDirectories = cfg.externalAssetDirectories.filter((d) => d !== removePath);
-      writeConfig(cfg);
-      send({ type: 'externalAssetDirectoriesUpdated', dirs: cfg.externalAssetDirectories });
-      void ctx.onReloadAssets?.(send);
-      break;
-    }
-
-    case 'saveAreaMappings': {
-      const rawMappings = msg.mappings;
-      if (!rawMappings || typeof rawMappings !== 'object') {
-        break;
-      }
-      const cfg = readConfig();
-      cfg.standalone.areaMappings = rawMappings as Record<string, string[]>;
-      writeConfig(cfg);
-      break;
-    }
-
-    case 'setShowAreas': {
-      const enabled = msg.enabled as boolean;
-      adapter?.setSetting(KEY_SHOW_AREAS, enabled);
-      break;
-    }
 
     case 'setBypassPermissions': {
       if (typeof msg.enabled !== 'boolean' || !adapter) break;
@@ -701,8 +569,7 @@ export function handleClientMessage(
 
     default:
       // focusAgent is handled entirely client-side in standalone (it focuses the
-      // drawer tab, which the server has no say in). exportLayout / importLayout
-      // still require IDE-specific handling.
+      // drawer tab, which the server has no say in).
       break;
   }
 }
@@ -826,7 +693,7 @@ function launchAppearance(msg: Record<string, unknown>): {
 }
 
 function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
-  const { store, runtime, cache } = ctx;
+  const { store, runtime } = ctx;
   const adapter = store.getAdapter();
 
   // 0. Access, first: a read-only office hides every control that would send
@@ -860,44 +727,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     });
   }
 
-  // 2. Assets (from server cache, loaded at startup via pngjs)
-  if (cache) {
-    if (cache.characters) {
-      send({ type: 'characterSpritesLoaded', characters: cache.characters.characters });
-    }
-    if (cache.pets) {
-      send({
-        type: 'petSpritesLoaded',
-        pets: cache.pets.pets,
-        petNames: cache.pets.manifests.map((m) => m.name),
-      });
-    }
-    if (cache.floorTiles) {
-      send({ type: 'floorTilesLoaded', sprites: cache.floorTiles });
-    }
-    if (cache.wallTiles) {
-      send({ type: 'wallTilesLoaded', sets: cache.wallTiles });
-    }
-    if (cache.carpetTiles) {
-      send({ type: 'carpetTilesLoaded', sets: cache.carpetTiles });
-    }
-    if (cache.furniture) {
-      send({
-        type: 'furnitureAssetsLoaded',
-        catalog: cache.furniture.catalog,
-        sprites: Object.fromEntries(cache.furniture.sprites),
-      });
-    }
-  }
-
-  // 3. Layout is sent AFTER existingAgents — see step 7 below. The webview
-  // buffers agents from existingAgents and only materializes them on the next
-  // layoutLoaded (useExtensionMessages.ts: "Buffer agents — they'll be added
-  // in layoutLoaded"), so layout-first would leave a client that connects
-  // after agent creation with no characters.
-
   // 4. Settings (from adapter, with sensible defaults when adapter is absent)
-  const cfg = readConfig();
   const settings = settingsSnapshot(adapter);
   const { watchAllSessions, hooksEnabled } = settings;
   send(settings);
@@ -938,13 +768,6 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
       });
   }
 
-  // 4b. Directory→Area mappings (must arrive before existingAgents so the
-  // webview seat-preference logic has the dict when characters are created).
-  send({
-    type: 'areaMappingsLoaded',
-    mappings: cfg.standalone.areaMappings ?? {},
-  });
-
   // 4c. Directories: the user-defined ones from the shared config merged with
   // standalone's native context, the directory the server was started from —
   // one read-only host entry, the counterpart of VS Code contributing its
@@ -972,8 +795,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   const agentIds: number[] = [];
   const directoryNames: Record<number, string> = {};
   const externalAgents: Record<number, boolean> = {};
-  const persistedSeats = adapter?.loadSeats() ?? {};
-  const agentMeta: Record<number, { palette?: number; hueShift?: number; seatId?: string }> = {};
+  const agentMeta: Record<number, { palette?: number; hueShift?: number }> = {};
   for (const [id, agent] of store) {
     agentIds.push(id);
     if (agent.directoryName) {
@@ -982,12 +804,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     if (agent.isExternal) {
       externalAgents[id] = true;
     }
-    const persisted = persistedSeats[String(id)];
-    agentMeta[id] = {
-      palette: agent.palette,
-      hueShift: agent.hueShift,
-      seatId: persisted?.seatId,
-    };
+    agentMeta[id] = { palette: agent.palette, hueShift: agent.hueShift };
   }
   send({
     type: 'existingAgents',
@@ -997,29 +814,10 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     externalAgents,
   });
 
-  // 7. Layout last (see step 3): flushes the webview's buffered existingAgents
-  // into characters once seats are rebuilt.
-  // loadLayout (not a plain file read) so a newer bundled revision replaces
-  // an outdated saved office here too, as it already did in VS Code. It may
-  // write the file; a failed write (Windows EPERM) must not cut the handshake
-  // short, so fall back to what can be read.
-  let loaded: ReturnType<typeof loadLayout>;
-  try {
-    loaded = loadLayout(cache?.defaultLayout);
-  } catch (err) {
-    console.error(`[Pixel Agents] Layout load failed, using what is readable: ${String(err)}`);
-    const fallback = readLayoutFromFile() ?? cache?.defaultLayout ?? null;
-    loaded = fallback ? { layout: fallback, wasReset: false } : null;
-  }
-  send({
-    type: 'layoutLoaded',
-    layout: loaded?.layout ?? null,
-    wasReset: loaded?.wasReset || undefined,
-  });
-
-  // 8. Agent state, AFTER layoutLoaded -- the characters they target only
-  // exist once the layout flush creates them. Without this a reconnecting
-  // client shows bare characters until each agent takes another turn.
+  // 7. Every agent is in: the page can show (it waits on this, not on a
+  // timer). Then their state, so a reconnecting page is not blank until each
+  // agent takes another turn.
+  send({ type: 'officeReady' });
   resendAgentActivity(send, store);
   ctx.runtime?.workflowWatch.resend(send);
   const history = ctx.runtime?.dayLog?.today();
@@ -1083,20 +881,12 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
   return {
     type: 'settingsLoaded',
     soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
-    lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
-    extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
     watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
-    // On by default: an office of look-alike characters is unreadable unless
-    // each one says who it is without hovering.
-    alwaysShowLabels: adapter?.getSetting(KEY_ALWAYS_SHOW_LABELS, true) ?? true,
-    ghostHeadlessAgents: adapter?.getSetting(KEY_GHOST_HEADLESS_AGENTS, false) ?? false,
     // A single boolean carrying the CLAUDE provider's preference until the
     // Settings UI grows a per-provider list -- its sole webview reader is the
     // hooks tooltip gate.
     hooksEnabled: getHooksEnabled(claudeProvider.id),
     hooksInfoShown: adapter?.getSetting(KEY_HOOKS_INFO_SHOWN, false) ?? false,
-    externalAssetDirectories: readConfig().externalAssetDirectories,
-    showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
     bypassPermissions: adapter?.getSetting(KEY_BYPASS_PERMISSIONS, false) ?? false,
     showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
     backgroundAgents: adapter?.getSetting(KEY_BACKGROUND_AGENTS, true) ?? true,
@@ -1105,7 +895,7 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
 }
 
 /** Message types already reported as refused, so a read-only client that keeps
- *  sending (seat saves, layout saves) logs once per type, not per message. */
+ *  sending logs once per type, not per message. */
 const reportedRefusals = new Set<string>();
 
 /**
@@ -1136,23 +926,10 @@ function refuseReadOnly(
       return;
     }
     case 'setSoundEnabled':
-    case 'setAlwaysShowLabels':
-    case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':
-    case 'setShowAreas':
     case 'setBypassPermissions':
     case 'setShowHostDirectories':
       send(settingsSnapshot(ctx.store.getAdapter()));
-      return;
-    case 'addExternalAssetDirectory':
-    case 'removeExternalAssetDirectory':
-      send({
-        type: 'externalAssetDirectoriesUpdated',
-        dirs: readConfig().externalAssetDirectories,
-      });
-      return;
-    case 'saveAreaMappings':
-      send({ type: 'areaMappingsLoaded', mappings: readConfig().standalone.areaMappings ?? {} });
       return;
   }
 }

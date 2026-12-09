@@ -8,8 +8,6 @@ function createMockAdapter(): StateAdapter {
   return {
     loadAgents: vi.fn(() => []),
     saveAgents: vi.fn(),
-    loadSeats: vi.fn(() => ({})),
-    saveSeats: vi.fn(),
     getSetting: <T>(_k: string, d: T): T => d,
     setSetting: vi.fn<(key: string, value: unknown) => void>(),
   };

@@ -6,11 +6,7 @@ import Fastify from 'fastify';
 
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type {
-  AssetCache,
-  ReloadAssetsSideEffect,
-  SetHooksEnabledSideEffect,
-} from './clientMessageHandler.js';
+import type { SetHooksEnabledSideEffect } from './clientMessageHandler.js';
 import { handleClientMessage } from './clientMessageHandler.js';
 import {
   HOOK_API_PREFIX,
@@ -51,8 +47,6 @@ export interface HttpServerOptions {
   runtime?: AgentRuntime;
   /** Path to SPA dist directory for static serving (standalone only) */
   staticDir?: string;
-  /** Cached assets loaded at startup (standalone only) */
-  assetCache?: AssetCache;
   /** Callback when a hook event is received */
   onHookEvent?: (providerId: string, event: Record<string, unknown>) => void;
   /** Holds PermissionRequest hooks open until the office decides. Absent = the
@@ -64,8 +58,6 @@ export interface HttpServerOptions {
   promptContext?: (sessionId: string) => string | undefined;
   /** Invoked when setHooksEnabled is toggled via WebSocket. Standalone installs/uninstalls hooks here. */
   onSetHooksEnabled?: SetHooksEnabledSideEffect;
-  /** Invoked when an external asset directory is added/removed. Standalone reloads + re-broadcasts assets here. */
-  onReloadAssets?: ReloadAssetsSideEffect;
   /** PTY terminals for standalone-launched agents. Absent = terminal feature off
    *  (VS Code embedded mode, where the editor owns terminals). */
   ptyManager?: PtySessionManager;
@@ -326,9 +318,7 @@ function registerWebSocketRoute(
         handleClientMessage(msg, (m) => safeSend(socket, m), {
           store,
           runtime: options.runtime,
-          cache: options.assetCache ?? null,
           onSetHooksEnabled: options.onSetHooksEnabled,
-          onReloadAssets: options.onReloadAssets,
           privileged,
           ptyManager: options.ptyManager,
           permissionBroker: options.permissionBroker,

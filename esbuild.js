@@ -14,27 +14,6 @@ const versionDefine = {
 };
 
 /**
- * Copy assets folder to dist/assets
- */
-function copyAssets() {
-  const srcDir = path.join(__dirname, 'webview-ui', 'public', 'assets');
-  const dstDir = path.join(__dirname, 'dist', 'assets');
-
-  if (fs.existsSync(srcDir)) {
-    // Remove existing dist/assets if present
-    if (fs.existsSync(dstDir)) {
-      fs.rmSync(dstDir, { recursive: true });
-    }
-
-    // Copy recursively
-    fs.cpSync(srcDir, dstDir, { recursive: true });
-    console.log('✓ Copied assets/ → dist/assets/');
-  } else {
-    console.log('ℹ️  assets/ folder not found (optional)');
-  }
-}
-
-/**
  * Bundle hook scripts (TypeScript) to dist/hooks via esbuild.
  * Produces a self-contained CJS file with shebang for Claude Code to execute.
  */
@@ -80,8 +59,7 @@ const esbuildProblemMatcherPlugin = {
 
 async function main() {
   // The office is the standalone server (dist/cli.js) plus the hook script it
-  // installs and the character sprites the webview draws.
-  copyAssets();
+  // installs.
   buildHooks();
   if (watch) {
     const ctx = await esbuild.context({ ...cliOptions(), plugins: [esbuildProblemMatcherPlugin] });

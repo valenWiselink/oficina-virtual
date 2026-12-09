@@ -3,8 +3,6 @@ import type { AgentView } from './agentViews.js';
 
 /** From this context use on, the card offers "Compactar". */
 export const COMPACT_FROM_PCT = 85;
-/** Waiting on you longer than this, its Clawd gets impatient. */
-export const IMPATIENT_AFTER_MS = 10 * 60_000;
 
 /**
  * Quick replies fit a finished turn or a "te toca": not a held permission or

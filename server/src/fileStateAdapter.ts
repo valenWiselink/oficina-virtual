@@ -85,16 +85,6 @@ export class FileStateAdapter implements StateAdapter {
     this.writeState(state);
   }
 
-  loadSeats(): Record<string, { palette?: number; hueShift?: number; seatId?: string }> {
-    return this.readState().seats;
-  }
-
-  saveSeats(seats: Record<string, { palette?: number; hueShift?: number; seatId?: string }>): void {
-    const state = this.readState();
-    state.seats = seats;
-    this.writeState(state);
-  }
-
   // ── Internal state-file I/O ─────────────────────────────────
 
   private readState(): AdapterState {
