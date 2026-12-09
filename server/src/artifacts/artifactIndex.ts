@@ -24,6 +24,8 @@ export interface ArtifactRecord {
   agent?: string;
   /** Last segment of the session's working directory. */
   folder?: string;
+  /** The claude-artifacts server's own id (a UUID): its delete names it so. */
+  slug?: string;
 }
 
 export interface SessionTitle {
@@ -52,6 +54,10 @@ export interface ArtifactCall {
   scope?: string;
   /** About something inside an artifact or a type, not the artifacts themselves. */
   narrowed?: boolean;
+  /** A call to the claude-artifacts MCP server: its answer is JSON text. */
+  mcp?: boolean;
+  /** What a claude-artifacts delete names: a link or the artifact's UUID. */
+  slug?: string;
 }
 
 export type PendingCalls = Record<string, ArtifactCall>;
@@ -91,6 +97,54 @@ function callOf(input: Fields): ArtifactCall {
   };
 }
 
+/** The claude-artifacts MCP server's tools (its successor to the built-in Artifact tool). */
+const MCP_PREFIX = 'mcp__claude-artifacts__';
+/** Its tools that publish a new version of one artifact (or create it). */
+const MCP_PUBLISHES = new Set([
+  'publish_version',
+  'publish_files',
+  'edit_version',
+  'create_from_type',
+  'copy_file',
+]);
+
+/** A claude-artifacts call as an Artifact one; undefined for the tools that change nothing listed. */
+function mcpCallOf(tool: string, input: Fields): ArtifactCall | undefined {
+  if (MCP_PUBLISHES.has(tool)) return { action: 'publish', title: text(input.title), mcp: true };
+  if (tool === 'list_artifacts') {
+    return {
+      action: 'list',
+      mcp: true,
+      // A type's artifacts, or only what others shared: not the account's own list.
+      narrowed: !!input.type,
+      scope: input.shared_only === true ? 'shared' : undefined,
+    };
+  }
+  if (tool === 'delete_artifact') return { action: 'delete', mcp: true, slug: text(input.slug) };
+  return undefined;
+}
+
+/** The JSON object a claude-artifacts answer carries in its text, after any notice. */
+function mcpAnswer(block: Fields): Fields {
+  const parts =
+    typeof block.content === 'string'
+      ? [block.content]
+      : Array.isArray(block.content)
+        ? block.content.map((part) => text(fields(part).text) ?? '')
+        : [];
+  for (const part of parts) {
+    const start = part.indexOf('{');
+    if (start < 0) continue;
+    try {
+      const parsed = fields(JSON.parse(part.slice(start)));
+      if (Object.keys(parsed).length > 0) return parsed;
+    } catch {
+      // A notice or plain text: the next part may hold the answer.
+    }
+  }
+  return {};
+}
+
 function resultText(block: Fields): string {
   if (typeof block.content === 'string') return block.content;
   if (!Array.isArray(block.content)) return '';
@@ -108,13 +162,14 @@ function applyPublish(
   call: ArtifactCall,
   block: Fields,
 ): boolean {
-  const answer = fields(record.toolUseResult);
+  const answer = call.mcp ? mcpAnswer(block) : fields(record.toolUseResult);
   // The structured answer first; its text says the same if the shape ever moves.
-  const said = resultText(block);
+  const said = call.mcp ? '' : resultText(block);
   const link =
     parseArtifactUrl(answer.url) ??
     (/^(Published|Created|Updated) /.test(said) ? parseArtifactUrl(said) : undefined);
   if (!link) return false;
+  const slug = text(answer.slug);
   const current = index.artifacts[link.id];
   const sessionId = text(record.sessionId);
   const cwd = text(record.cwd);
@@ -134,6 +189,7 @@ function applyPublish(
     ...current,
     ...who,
     ...link,
+    ...(slug ? { slug } : {}),
     title: title ?? current?.title ?? UNTITLED_ARTIFACT,
     at,
   };
@@ -148,15 +204,27 @@ function applyList(index: ArtifactIndex, at: number, call: ArtifactCall, answer:
   const ids: string[] = [];
   for (const raw of answer.artifacts) {
     const row = fields(raw);
+    // claude-artifacts lists what was shared with you too: only «mine» is yours.
+    if (call.mcp && row.rel !== 'mine') continue;
     const link = parseArtifactUrl(row.url);
     if (!link) continue;
     ids.push(link.id);
-    const parsed = Date.parse(String(row.updatedAt));
+    const slug = text(row.slug);
+    if (slug && index.artifacts[link.id] && index.artifacts[link.id].slug !== slug) {
+      index.artifacts[link.id].slug = slug;
+      changed = true;
+    }
+    const parsed = Date.parse(String(row.updatedAt ?? row.updated_at));
     const updated = Number.isNaN(parsed) ? at : parsed;
     const title = cleanTitle(row.title);
     const current = index.artifacts[link.id];
     if (!current) {
-      index.artifacts[link.id] = { ...link, title: title ?? UNTITLED_ARTIFACT, at: updated };
+      index.artifacts[link.id] = {
+        ...link,
+        ...(slug ? { slug } : {}),
+        title: title ?? UNTITLED_ARTIFACT,
+        at: updated,
+      };
       changed = true;
     } else if (updated > current.at) {
       current.at = updated;
@@ -173,10 +241,18 @@ function applyList(index: ArtifactIndex, at: number, call: ArtifactCall, answer:
   return changed;
 }
 
+/** The artifact a delete names: by link, or (claude-artifacts) by its UUID. */
+function deletedId(index: ArtifactIndex, call: ArtifactCall): string | undefined {
+  const link = parseArtifactUrl(call.url ?? call.slug);
+  if (link) return link.id;
+  if (!call.slug) return undefined;
+  return Object.values(index.artifacts).find((a) => a.slug === call.slug)?.id;
+}
+
 function applyDelete(index: ArtifactIndex, at: number, call: ArtifactCall): boolean {
-  const link = parseArtifactUrl(call.url);
-  if (!link || call.narrowed || at <= (index.deleted[link.id] ?? 0)) return false;
-  index.deleted[link.id] = at;
+  const id = deletedId(index, call);
+  if (!id || call.narrowed || at <= (index.deleted[id] ?? 0)) return false;
+  index.deleted[id] = at;
   return true;
 }
 
@@ -191,7 +267,10 @@ function absorbResult(
   if (call.action === 'publish') {
     return !call.narrowed && applyPublish(index, record, at, call, block);
   }
-  if (call.action === 'list') return applyList(index, at, call, fields(record.toolUseResult));
+  if (call.action === 'list') {
+    const answer = call.mcp ? mcpAnswer(block) : fields(record.toolUseResult);
+    return applyList(index, at, call, answer);
+  }
   if (call.action === 'delete') return applyDelete(index, at, call);
   return false;
 }
@@ -224,9 +303,15 @@ export function absorbRecord(
   let changed = false;
   for (const raw of content) {
     const block = fields(raw);
-    if (record.type === 'assistant' && block.type === 'tool_use' && block.name === 'Artifact') {
+    const tool =
+      record.type === 'assistant' && block.type === 'tool_use' ? text(block.name) : undefined;
+    if (tool === 'Artifact') {
       const id = text(block.id);
       if (id) pending[id] = callOf(fields(block.input));
+    } else if (tool?.startsWith(MCP_PREFIX)) {
+      const id = text(block.id);
+      const call = mcpCallOf(tool.slice(MCP_PREFIX.length), fields(block.input));
+      if (id && call) pending[id] = call;
     } else if (record.type === 'user' && block.type === 'tool_result') {
       const id = text(block.tool_use_id);
       const call = id ? pending[id] : undefined;
