@@ -201,7 +201,11 @@ The pre-push hook only checks that `messages.ts` matches `asyncapi.yaml`.
   `~/.pixel-agents/limites.json` (later window wins; within a window, higher
   use wins, so an idle session re-running cannot roll them back) and prints
   them under the prompt. `UsageLimitsWatch` polls that file and sends
-  `usageLimits`. Never read the OAuth credentials for this.
+  `usageLimits`. Never read the OAuth credentials for this. An update's Setup
+  runs the OLD uninstaller, which took the status line out: the office keeps
+  the user's wish in `~/.pixel-agents/barra-de-limites.json`
+  (`statusLineIntent.ts`) and puts it back on start, never over theirs; the
+  uninstaller skips its clean-up on `--updated` (`build/installer.nsh`).
 - `calendar/` — the next meetings, from the claude.ai Google Calendar connector
   (`upcomingMeetings`, tokened clients only). That connector lives inside Claude
   Code and an `mcp_tool` hook can call it with no model turn, so
