@@ -61,20 +61,25 @@ function safely(run: () => void): void {
  */
 export function attachWebgl(term: Terminal): () => void {
   let addon: WebglAddon | null = null;
+  // Its dispose throws when the terminal went first (it reads
+  // _core._store._isDisposed of a core already torn down): inside a React
+  // cleanup that blanked the whole office (2026-12-08). Never let it escape.
+  const release = () => {
+    const gone = addon;
+    addon = null;
+    try {
+      gone?.dispose();
+    } catch {
+      // The terminal is gone already: nothing left to release.
+    }
+  };
   try {
     addon = new WebglAddon();
-    addon.onContextLoss(() => {
-      addon?.dispose();
-      addon = null;
-    });
+    addon.onContextLoss(release);
     term.loadAddon(addon);
   } catch {
     // No WebGL here: the DOM renderer keeps drawing, nothing to undo.
-    addon?.dispose();
-    addon = null;
+    release();
   }
-  return () => {
-    addon?.dispose();
-    addon = null;
-  };
+  return release;
 }

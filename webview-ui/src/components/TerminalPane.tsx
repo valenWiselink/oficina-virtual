@@ -59,6 +59,15 @@ interface TerminalPaneProps {
 const INPUT_DROPPED_NOTE =
   '[No le llegó lo que escribiste mientras la terminal se reconectaba. Escribilo de nuevo.]';
 
+/** Run a teardown step; an error in it is logged, never thrown. */
+function quietly(step: () => void): void {
+  try {
+    step();
+  } catch (err) {
+    console.warn('[Oficina] Error al cerrar la terminal:', err);
+  }
+}
+
 /** Ways to feed input into a pane's PTY from outside the terminal itself. */
 export interface TerminalInputHandle {
   /** Write raw bytes (key sequences) straight to the PTY, as typed: while it
@@ -306,11 +315,15 @@ export function TerminalPane({
       registerInputRef.current?.(agentId, null);
       registerAgentInput(agentId, null);
       registerSearchRef.current?.(agentId, null);
-      webglRef.current?.();
+      // A teardown error must not take the page down: xterm can throw from
+      // its own dispose (reading _isDisposed of a renderer already gone) when
+      // a pane unmounts right after opening — a Jarvis launched with the page
+      // open blanked the whole office (2026-12-08).
+      quietly(() => webglRef.current?.());
       webglRef.current = null;
-      search.dispose();
-      connection.dispose();
-      term.dispose();
+      quietly(() => search.dispose());
+      quietly(() => connection.dispose());
+      quietly(() => term.dispose());
       termRef.current = null;
       fitRef.current = null;
       fitNowRef.current = null;
