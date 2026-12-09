@@ -35,8 +35,10 @@ export const JarvisPresence = forwardRef<
     compact: boolean;
     /** Other agents at work right now (between turns he coordinates them). */
     working: number;
+    /** In the header: a small sphere beside his name, in one line. */
+    inline?: boolean;
   }
->(function JarvisPresence({ jarvis, needKey, compact, working }, ref) {
+>(function JarvisPresence({ jarvis, needKey, compact, working, inline = false }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const engine = useRef<NucleoEngine | null>(null);
@@ -151,6 +153,28 @@ export const JarvisPresence = forwardRef<
 
   useEffect(() => () => clearTimeout(modeTimer.current), []);
 
+  if (inline) {
+    return (
+      <div
+        ref={stage}
+        data-mode={mode}
+        data-coordinating={directing ? '' : undefined}
+        className="nucleo-stage min-w-0 flex items-center gap-8"
+      >
+        <div className="relative w-36 h-36 shrink-0" aria-hidden="true">
+          <canvas ref={canvas} className={`w-full h-full ${still ? 'hidden' : 'block'}`} />
+          {still && <div className="nucleo-still absolute inset-0 m-auto rounded-full" />}
+        </div>
+        <p className="m-0 flex items-baseline gap-6 min-w-0" aria-live="polite">
+          <span className="text-base font-semibold text-text">Jarvis</span>
+          {/* On a phone only his name fits beside «Hilos» and the actions. */}
+          <span className="hidden @min-[600px]:inline text-xs text-text-2 truncate">
+            · {presencePhrase(mode, jarvis, working)}
+          </span>
+        </p>
+      </div>
+    );
+  }
   return (
     <div
       ref={stage}

@@ -8,7 +8,6 @@ import { BroadcastDialog } from './command/BroadcastDialog.js';
 import { CommandPalette } from './command/CommandPalette.js';
 import { useCommandPaletteShortcut } from './command/usePaletteShortcut.js';
 import { AgentCardBar } from './components/AgentCardBar.js';
-import { BottomToolbar } from './components/BottomToolbar.js';
 import { drawerPull, officeRoom, stripOverlap } from './components/cardBar.js';
 import { CloseAgentConfirm } from './components/CloseAgentConfirm.js';
 import { ConnectionIndicator } from './components/ConnectionIndicator.js';
@@ -16,6 +15,7 @@ import { DirectoryModal } from './components/DirectoryModal.js';
 import { HookHealthNotice } from './components/HookHealthNotice.js';
 import { LaunchFailedNotice } from './components/LaunchFailedNotice.js';
 import { LoadingScreen } from './components/LoadingScreen.js';
+import { OfficeActions } from './components/OfficeActions.js';
 import { SettingsModal } from './components/SettingsModal.js';
 import { ShutdownScreen } from './components/ShutdownScreen.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
@@ -35,17 +35,14 @@ import { useTalkShortcut } from './jarvis/talk.js';
 import { useJarvisSpeech } from './jarvis/useJarvisSpeech.js';
 import { useLaunchDialog } from './launch/LaunchDialog.js';
 import type { TakenLook } from './launch/launchMemory.js';
-import { OfficeTopRow } from './meetings/OfficeTopRow.js';
 import { useAgentsInView } from './notificationSound.js';
-import { NucleoView } from './nucleo/NucleoView.js';
 import { useOnboarding } from './onboarding/useOnboarding.js';
 import { usePendingAsks } from './pendingAsks/pendingAsksStore.js';
 import { agentLabel } from './permissions/agentLabel.js';
 import { usePermissionCards } from './permissions/usePermissionCards.js';
 import { isBrowserRuntime } from './runtime.js';
-import { SideDock } from './sideDock/SideDock.js';
-import { toggledPanel } from './sideDock/sideDockRules.js';
-import { setSidePanel, useSidePanel } from './sideDock/sidePanelStore.js';
+import { OfficeScreen } from './screen/OfficeScreen.js';
+import type { PanelTab } from './screen/ThreadsPanel.js';
 import { transport } from './transport/index.js';
 import { UpdateCorner } from './updates/UpdateCorner.js';
 import type { AgentActions } from './views/agentActions.js';
@@ -110,12 +107,8 @@ function App() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);
-  // Historial, Artifacts and Pendientes share the left column's spot: one open
-  // at a time, and the one open comes back with the office.
-  const leftPanel = useSidePanel();
-  const setLeftPanel = setSidePanel;
-  const toggleLeftPanel = (panel: NonNullable<typeof leftPanel>) =>
-    setSidePanel(toggledPanel(leftPanel, panel));
+  // The threads panel's tab: Hilos, Historial or Artifacts.
+  const [panelTab, setPanelTab] = useState<PanelTab>('hilos');
   const [historyTab, setHistoryTab] = useState<HistoryTab>('dia');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
@@ -124,7 +117,7 @@ function App() {
   useCommandPaletteShortcut(() => setIsPaletteOpen(true));
   const openHistory = (tab: HistoryTab) => {
     setHistoryTab(tab);
-    setLeftPanel('historial');
+    setPanelTab('historial');
   };
   // The selected agent, mirrored into React so the card bar highlights it.
   const focusedAgentId = useSyncExternalStore(
@@ -337,85 +330,62 @@ function App() {
   // What Jarvis asks you about another agent's permission (above its box).
   const jarvisAsked = askedPermission(jarvis, agentViews);
 
-  // What the left column holds besides the meetings.
-  const closeSidePanel = () => setLeftPanel(null);
-  const sidePanel =
-    leftPanel === 'historial' ? (
-      <HistoryPanel
-        tab={historyTab}
-        onTabChange={setHistoryTab}
-        views={officeViews}
-        onClose={closeSidePanel}
-        onOpenAgent={openAgent}
-      />
-    ) : leftPanel === 'artifacts' ? (
-      <ArtifactsPanel onClose={closeSidePanel} />
-    ) : null;
-
-  // The office: the left column (Historial, Artifacts) beside Núcleo, in
-  // flow, so it never lies over the cards or Jarvis (asked 2026-11-06).
+  // The office: the header, Jarvis's chat and the threads panel (screen/).
   const officeRegion = (
     <div
-      // @container: the toolbar's usage meter shrinks with the office, not the window.
+      // @container: the header's actions shrink with the office, not the window.
       className="@container relative overflow-hidden flex flex-col flex-1 min-w-0 min-h-0"
       style={officeRoom(stripOver)}
     >
-      <div className="relative flex-1 min-h-0 flex">
-        <SideDock panel={sidePanel} meetings={false} />
-        <div className="relative flex-1 min-w-0">
-          <div className="absolute inset-0">
-            <NucleoView
-              views={officeViews}
-              actions={agentActions}
-              jarvis={jarvis}
-              onSummonJarvis={summonJarvis}
-              asked={jarvisAsked}
+      <OfficeScreen
+        views={officeViews}
+        actions={agentActions}
+        jarvis={jarvis}
+        onSummonJarvis={summonJarvis}
+        asked={jarvisAsked}
+        tab={panelTab}
+        onTab={setPanelTab}
+        history={
+          <HistoryPanel
+            tab={historyTab}
+            onTabChange={setHistoryTab}
+            views={officeViews}
+            onOpenAgent={openAgent}
+          />
+        }
+        artifacts={<ArtifactsPanel />}
+        headerActions={
+          // A read-only office gets no actions: the server would refuse them all.
+          officeReadOnly ? (
+            <span className="text-sm text-text-2">Solo lectura</span>
+          ) : (
+            <OfficeActions
+              isSettingsOpen={isSettingsOpen}
+              onToggleSettings={() => setIsSettingsOpen((v) => !v)}
+              onOpenPalette={() => setIsPaletteOpen(true)}
+              launchSignal={launchSignal}
+              directories={directories}
+              onAddDirectory={directoryEditor.add}
+              onEditDirectory={directoryEditor.edit}
+              terminalAvailable={terminalAvailable}
+              terminalUnavailableReason={terminalUnavailableReason}
+              onLaunch={requestLaunch}
             />
-          </div>
-
-          {/* The next meeting lives in Núcleo's own column. */}
-          <OfficeTopRow bar={null} meetings={false} />
-          <FocusBanner />
-          {/* The desktop app's updates (nothing in a browser). */}
-          <UpdateCorner views={agentViews} permissions={permissionCards.cards} />
-
-          {officeReadOnly && (
-            <div className="absolute mobile-safe-top left-1/2 -translate-x-1/2 z-10 text-sm text-text-muted pointer-events-none select-none whitespace-nowrap">
-              Solo lectura
-            </div>
-          )}
-
-          <ConnectionIndicator />
-          {/* Claude Code's hooks failing to reach us: say so, offer to reinstall. */}
-          <HookHealthNotice
-            onReinstall={
-              officeReadOnly || !('claude' in hooksInstalled)
-                ? undefined
-                : () =>
-                    transport.send({ type: 'setHooksEnabled', providerId: 'claude', enabled: true })
-            }
-          />
-        </div>
-
-        {/* A read-only office gets no toolbar: the server would refuse it all. */}
-        {!officeReadOnly && (
-          <BottomToolbar
-            isSettingsOpen={isSettingsOpen}
-            onToggleSettings={() => setIsSettingsOpen((v) => !v)}
-            isHistoryOpen={leftPanel === 'historial'}
-            onToggleHistory={() => toggleLeftPanel('historial')}
-            isArtifactsOpen={leftPanel === 'artifacts'}
-            onToggleArtifacts={() => toggleLeftPanel('artifacts')}
-            launchSignal={launchSignal}
-            directories={directories}
-            onAddDirectory={directoryEditor.add}
-            onEditDirectory={directoryEditor.edit}
-            terminalAvailable={terminalAvailable}
-            terminalUnavailableReason={terminalUnavailableReason}
-            onLaunch={requestLaunch}
-          />
-        )}
-      </div>
+          )
+        }
+      />
+      <FocusBanner />
+      {/* The desktop app's updates (nothing in a browser). */}
+      <UpdateCorner views={agentViews} permissions={permissionCards.cards} />
+      <ConnectionIndicator />
+      {/* Claude Code's hooks failing to reach us: say so, offer to reinstall. */}
+      <HookHealthNotice
+        onReinstall={
+          officeReadOnly || !('claude' in hooksInstalled)
+            ? undefined
+            : () => transport.send({ type: 'setHooksEnabled', providerId: 'claude', enabled: true })
+        }
+      />
     </div>
   );
 
@@ -499,7 +469,7 @@ function App() {
         />
 
         {/* Rendered at the composition root, not inside a launch surface: the
-          drawer that opens it lives in BottomToolbar on desktop and
+          drawer that opens it lives in the header (OfficeActions) and
           MobileAgentBar on mobile, and both close as soon as it appears. */}
         <DirectoryModal
           isOpen={directoryEditor.modal.open}

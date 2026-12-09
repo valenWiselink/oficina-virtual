@@ -37,7 +37,8 @@ export function HistoryPanel({
   tab: HistoryTab;
   onTabChange: (tab: HistoryTab) => void;
   views: AgentView[];
-  onClose: () => void;
+  /** Absent inside the threads panel (it is a tab there). */
+  onClose?: () => void;
   onOpenAgent: (agentId: number) => void;
 }) {
   const entries = useDayLog();
@@ -46,7 +47,7 @@ export function HistoryPanel({
 
   return (
     <aside
-      className="flex-1 min-w-0 min-h-0 soft-panel flex flex-col overflow-hidden"
+      className={`flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden ${onClose ? 'soft-panel' : ''}`}
       aria-label="Historial del día"
     >
       <header className="flex items-center justify-between px-12 pt-10 pb-6">
@@ -74,9 +75,11 @@ export function HistoryPanel({
             </button>
           ))}
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} title="Cerrar" aria-label="Cerrar">
-          ×
-        </Button>
+        {onClose && (
+          <Button variant="ghost" size="icon" onClick={onClose} title="Cerrar" aria-label="Cerrar">
+            ×
+          </Button>
+        )}
       </header>
       {tab === 'dia' && <DayStoryView views={views} onOpenAgent={onOpenAgent} />}
       {tab === 'prs' && <PrList views={views} />}

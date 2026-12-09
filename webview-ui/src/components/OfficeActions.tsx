@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useArtifacts } from '../artifacts/artifactsStore.js';
 import type { Directory } from '../hooks/useExtensionMessages.js';
 import { UsageLimitsMeter } from '../limits/UsageLimitsMeter.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { LaunchDrawer } from './LaunchDrawer.js';
 import { Button } from './ui/Button.js';
 
-interface BottomToolbarProps {
+interface OfficeActionsProps {
   isSettingsOpen: boolean;
   onToggleSettings: () => void;
-  /** Today's history panel. */
-  isHistoryOpen: boolean;
-  isArtifactsOpen: boolean;
-  onToggleArtifacts: () => void;
-  onToggleHistory: () => void;
+  /** Ctrl K: every other command. */
+  onOpenPalette: () => void;
   directories: Directory[];
   /** Drawer's pinned `+ Directory` row — opens the Directory modal empty. */
   onAddDirectory: () => void;
@@ -30,13 +26,15 @@ interface BottomToolbarProps {
   launchSignal?: number;
 }
 
-export function BottomToolbar({
+/**
+ * The header's right side (it replaced the bottom toolbar, 2026-12-08): the
+ * plan's usage, «+ Agente» with its folders, Ctrl K and Ajustes. Historial
+ * and Artifacts are tabs of the threads panel.
+ */
+export function OfficeActions({
   isSettingsOpen,
   onToggleSettings,
-  isHistoryOpen,
-  isArtifactsOpen,
-  onToggleArtifacts,
-  onToggleHistory,
+  onOpenPalette,
   directories,
   onAddDirectory,
   onEditDirectory,
@@ -44,8 +42,7 @@ export function BottomToolbar({
   terminalUnavailableReason,
   onLaunch,
   launchSignal = 0,
-}: BottomToolbarProps) {
-  const hasArtifacts = useArtifacts() !== null;
+}: OfficeActionsProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lastSignal, setLastSignal] = useState(launchSignal);
   // Adjusting state on a prop change during render (React's documented way).
@@ -67,29 +64,36 @@ export function BottomToolbar({
     return () => document.removeEventListener('pointerdown', handlePress);
   }, [isDrawerOpen]);
 
-  // A plain press never launches: it opens the drawer, and the launch happens
-  // from a Directory row. Opening (not toggling) so a click that follows the
-  // hover — which already opened the drawer — doesn't close it.
-  const handleAgentClick = () => {
-    setIsDrawerOpen(true);
-  };
-
-  const handleDirectorySelect = (directory: Directory) => {
-    setIsDrawerOpen(false);
-    onLaunch(directory);
-  };
-
   // Standalone can launch agents whenever the server has a working PTY. When it
-  // doesn't, show the button disabled with the reason rather than hiding it —
-  // silently missing UI reads as a bug, and the cause (a native module that
-  // couldn't install) is not something a user would otherwise ever discover.
+  // doesn't, the button stays, disabled, with the reason: a missing button
+  // reads as a bug.
   const canLaunch = !isBrowserRuntime || terminalAvailable;
   const showUnavailable = isBrowserRuntime && !terminalAvailable;
 
   return (
-    // Bottom-left. The terminal panel docks on the right edge, so it never
-    // reaches these buttons and no lift is needed.
-    <div className="absolute left-14 bottom-14 z-20 flex items-center gap-6 soft-panel p-5">
+    <div className="flex items-center gap-6 shrink-0">
+      <span className="hidden @min-[1024px]:flex">
+        <UsageLimitsMeter />
+      </span>
+      <Button
+        variant="ghost"
+        onClick={onOpenPalette}
+        title="Todo lo demás (Ctrl K)"
+        className="hidden @min-[760px]:flex items-center gap-4"
+      >
+        <kbd className="font-mono text-2xs text-text-2">Ctrl K</kbd>
+      </Button>
+      <Button
+        variant={isSettingsOpen ? 'active' : 'ghost'}
+        className="flex items-center gap-4"
+        onClick={onToggleSettings}
+        data-tour="ajustes"
+        title="Ajustes"
+        aria-label="Ajustes"
+      >
+        <Icon name="settings" />
+        <span className="hidden @min-[760px]:inline">Ajustes</span>
+      </Button>
       {showUnavailable && (
         <Button
           variant="disabled"
@@ -104,23 +108,26 @@ export function BottomToolbar({
           ref={launchRef}
           className="relative"
           data-tour="agente"
-          // Hover is the desktop secondary gesture (long-press is the mobile
-          // one): it opens the drawer without committing to a launch.
+          // Hover opens the folders without committing to a launch.
           onMouseEnter={() => setIsDrawerOpen(true)}
           onMouseLeave={() => setIsDrawerOpen(false)}
         >
           <Button
             variant="accent"
-            onClick={handleAgentClick}
-            className={`flex items-center gap-4 ${isDrawerOpen ? 'bg-accent-bright' : 'bg-accent hover:bg-accent-bright'}`}
+            onClick={() => setIsDrawerOpen(true)}
+            aria-label="Nuevo agente"
+            className={`flex items-center gap-4 ${isDrawerOpen ? 'bg-accent-solid-hover!' : ''}`}
           >
             <Icon name="add" />
-            Agente
+            <span className="hidden @min-[520px]:inline">Agente</span>
           </Button>
           <LaunchDrawer
             isOpen={isDrawerOpen}
             directories={directories}
-            onSelect={handleDirectorySelect}
+            onSelect={(directory) => {
+              setIsDrawerOpen(false);
+              onLaunch(directory);
+            }}
             onAddDirectory={() => {
               setIsDrawerOpen(false);
               onAddDirectory();
@@ -132,38 +139,6 @@ export function BottomToolbar({
           />
         </div>
       )}
-      <Button
-        variant={isHistoryOpen ? 'active' : 'ghost'}
-        onClick={onToggleHistory}
-        data-tour="historial"
-        title="Lo que pasó hoy"
-        className="flex items-center gap-4"
-      >
-        <Icon name="history" />
-        Historial
-      </Button>
-      {hasArtifacts && (
-        <Button
-          variant={isArtifactsOpen ? 'active' : 'ghost'}
-          onClick={onToggleArtifacts}
-          title="Los artifacts que publicaron tus agentes"
-          className="flex items-center gap-4"
-        >
-          <Icon name="auto_awesome_mosaic" />
-          <span className="hidden @min-[760px]:inline">Artifacts</span>
-        </Button>
-      )}
-      <Button
-        variant={isSettingsOpen ? 'active' : 'ghost'}
-        className="flex items-center gap-4"
-        onClick={onToggleSettings}
-        data-tour="ajustes"
-        title="Ajustes"
-      >
-        <Icon name="settings" />
-        Ajustes
-      </Button>
-      <UsageLimitsMeter />
     </div>
   );
 }

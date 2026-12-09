@@ -26,17 +26,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     target: 'te-necesita',
     title: 'Lo que te toca',
-    text: 'Acá aparece quien te pide permiso, te hizo una pregunta o te dejó algo para revisar, como un PR. Los permisos se aprueban desde la misma tarjeta.',
-  },
-  {
-    target: 'vistas',
-    title: 'Tablero o grafo',
-    text: 'El tablero ordena a los agentes por estado. El grafo muestra quién trabaja con quién, y las juntas de subagentes.',
+    text: 'Acá aparece quien te pide permiso, te hizo una pregunta o te dejó algo para revisar, como un PR. Abajo, quién está en marcha, en pausa o terminó hoy.',
   },
   {
     target: 'historial',
     title: 'Lo que pasó hoy',
-    text: 'Todo lo que hicieron tus agentes en el día, con la hora.',
+    text: 'En esta pestaña, todo lo que hicieron tus agentes en el día, con la hora. Al lado, los artifacts que publicaron.',
   },
   {
     target: 'ajustes',
