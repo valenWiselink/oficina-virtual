@@ -177,7 +177,7 @@ export function ThreadsPanel({
   const hasArtifacts = useArtifacts() !== null;
   const tabs = TABS.filter((t) => t.id !== 'artifacts' || hasArtifacts);
   return (
-    <aside aria-label="Hilos" className={`flex flex-col min-h-0 bg-bg ${className}`}>
+    <aside aria-label="Hilos" className={`flex flex-col min-h-0 bg-bg-dark ${className}`}>
       <div className="shrink-0 flex items-center gap-6 px-12 pt-10 pb-6">
         <div className="flex rounded-lg bg-bg-thumb p-2" role="tablist" aria-label="Panel">
           {tabs.map((t) => (
@@ -186,7 +186,7 @@ export function ThreadsPanel({
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              data-tour={t.id === 'historial' ? 'historial' : undefined}
+              data-tour={t.id === 'artifacts' ? undefined : t.id}
               onClick={() => onTab(t.id)}
               className={`border-0 rounded-md px-10 py-3 text-sm cursor-pointer ${
                 tab === t.id

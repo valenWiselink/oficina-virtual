@@ -39,7 +39,9 @@ import {
 } from './fileWatcher.js';
 import type { HookEvent } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
+import type { OpenPrsWatch } from './openPrs/openPrsWatch.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
+import type { PaseWatch } from './pases/paseWatch.js';
 import { PathSet, pathsMatch } from './pathKey.js';
 import type { AskMerger } from './pendingAsks/askMerger.js';
 import type { PendingAsks } from './pendingAsks/pendingAsks.js';
@@ -113,6 +115,10 @@ export class AgentRuntime {
   calendar?: CalendarWatch;
   /** The artifacts your agents published, from their transcripts (standalone). */
   artifacts?: ArtifactWatch;
+  /** The user's open PRs, from gh (standalone). */
+  openPrs?: OpenPrsWatch;
+  /** The last production release, from the folder chosen in Ajustes (standalone). */
+  pases?: PaseWatch;
   /** What is pending of the user, and what feeds it (standalone). */
   pendingAsks?: PendingAsks;
   pendingAsksWatch?: PendingAsksWatch;

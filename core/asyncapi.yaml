@@ -118,6 +118,8 @@ components:
         - $ref: '#/components/schemas/UsageLimits'
         - $ref: '#/components/schemas/UpcomingMeetings'
         - $ref: '#/components/schemas/ArtifactsList'
+        - $ref: '#/components/schemas/OpenPrsList'
+        - $ref: '#/components/schemas/LastPase'
         - $ref: '#/components/schemas/PendingAsksList'
         - $ref: '#/components/schemas/PendingAskMerge'
         - $ref: '#/components/schemas/AskResolutionsList'
@@ -199,6 +201,8 @@ components:
         - $ref: '#/components/schemas/RequestDirectorySuggestions'
         - $ref: '#/components/schemas/PickFolder'
         - $ref: '#/components/schemas/OpenPath'
+        - $ref: '#/components/schemas/SetPasesFolder'
+        - $ref: '#/components/schemas/OpenLastPase'
         - $ref: '#/components/schemas/RequestDiagnostics'
         - $ref: '#/components/schemas/WriteDaySummary'
         - $ref: '#/components/schemas/RequestWeekRecap'
@@ -1094,6 +1098,113 @@ components:
         scanning:
           description: The transcripts have not all been read yet (first run), so more may come.
           type: boolean
+
+    OpenPrsList:
+      description: |
+        The user's open pull requests, and those that ask them for a review,
+        from their own `gh` login (one GraphQL search). Sent on the connect
+        handshake to a privileged client and broadcast (to privileged clients
+        only) when it changes. While `available` is false (no gh, logged out, or
+        no search worked yet) the sidebar shows no section.
+      type: object
+      additionalProperties: false
+      required: [type, available, prs]
+      properties:
+        type:
+          const: openPrs
+        available:
+          type: boolean
+        prs:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpenPr'
+
+    OpenPr:
+      description: One open PR, with only what the sidebar shows.
+      type: object
+      additionalProperties: false
+      required: [url, number, repo, title, draft, checks, reviewRequested, updatedAt]
+      properties:
+        url:
+          type: string
+        number:
+          type: integer
+        repo:
+          description: owner/name.
+          type: string
+        title:
+          type: string
+        draft:
+          type: boolean
+        checks:
+          $ref: '#/components/schemas/OpenPrChecks'
+        reviewRequested:
+          description: Someone else's PR that asks the user for a review.
+          type: boolean
+        updatedAt:
+          description: Its last change (ms epoch).
+          type: number
+
+    OpenPrChecks:
+      description: The rollup of the checks on its last commit.
+      type: string
+      enum: [ok, failing, pending, none]
+
+    LastPase:
+      description: |
+        The last run of the production-release tool, read from the summary it
+        writes (`<folder>/resultados/ULTIMO.md`). `folder` is the one chosen in
+        Ajustes (absent: none, the sidebar shows nothing); `pase` is absent
+        while there is no readable summary. Sent on the connect handshake to a
+        privileged client and broadcast (to privileged clients only) when it
+        changes.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: lastPase
+        folder:
+          type: string
+        pase:
+          $ref: '#/components/schemas/LastPaseInfo'
+
+    LastPaseInfo:
+      description: What the sidebar shows of the last run.
+      type: object
+      additionalProperties: false
+      required: [title, outcome, outcomeText, at, pending, problems]
+      properties:
+        title:
+          description: Its heading without the outcome («Pase a prod 4/12 (WEB)»).
+          type: string
+        outcome:
+          $ref: '#/components/schemas/LastPaseOutcome'
+        outcomeText:
+          description: The outcome as the summary words it («Salió bien»).
+          type: string
+        at:
+          description: When the summary was written (ms epoch).
+          type: number
+        date:
+          description: The day in its heading («4/12»).
+          type: string
+        scope:
+          description: What went, from its heading («M1 → WEB»).
+          type: string
+        pending:
+          description: What it left for the user, a few lines.
+          type: array
+          items:
+            type: string
+        problems:
+          description: How many problems it listed.
+          type: integer
+
+    LastPaseOutcome:
+      description: A real run that went well or failed, or a dry run (ensayo en seco).
+      type: string
+      enum: [ok, failed, dry-ok, dry-problems, unknown]
 
     ArtifactEntry:
       description: One artifact, with only what the panel shows.
@@ -2752,6 +2863,29 @@ components:
         id:
           type: integer
           description: The agent whose terminal or chat showed it (for relative paths).
+
+    SetPasesFolder:
+      description: >-
+        The production-release tool's folder for the sidebar's «Último pase»
+        (Ajustes). An existing absolute folder, or empty to take it out; the
+        answer is the lastPase broadcast (unchanged when refused).
+      type: object
+      additionalProperties: false
+      required: [type, folder]
+      properties:
+        type:
+          const: setPasesFolder
+        folder:
+          type: string
+
+    OpenLastPase:
+      description: Show the last run's summary file selected in the host's file explorer.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: openLastPase
 
     RequestDirectorySuggestions:
       description: >-

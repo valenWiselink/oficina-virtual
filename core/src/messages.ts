@@ -37,6 +37,8 @@ export type ServerMessage =
   | UsageLimits
   | UpcomingMeetings
   | ArtifactsList
+  | OpenPrsList
+  | LastPase
   | PendingAsksList
   | PendingAskMerge
   | AskResolutionsList
@@ -114,6 +116,8 @@ export type ClientMessage =
   | RequestDirectorySuggestions
   | PickFolder
   | OpenPath
+  | SetPasesFolder
+  | OpenLastPase
   | RequestDiagnostics
   | WriteDaySummary
   | RequestWeekRecap
@@ -424,6 +428,44 @@ export interface ArtifactEntry {
   agent?: string;
   folder?: string;
 }
+
+export interface OpenPrsList {
+  type: 'openPrs';
+  available: boolean;
+  prs: OpenPr[];
+}
+
+export interface OpenPr {
+  url: string;
+  number: number;
+  repo: string;
+  title: string;
+  draft: boolean;
+  checks: OpenPrChecks;
+  reviewRequested: boolean;
+  updatedAt: number;
+}
+
+export type OpenPrChecks = 'ok' | 'failing' | 'pending' | 'none';
+
+export interface LastPase {
+  type: 'lastPase';
+  folder?: string;
+  pase?: LastPaseInfo;
+}
+
+export interface LastPaseInfo {
+  title: string;
+  outcome: LastPaseOutcome;
+  outcomeText: string;
+  at: number;
+  date?: string;
+  scope?: string;
+  pending: string[];
+  problems: number;
+}
+
+export type LastPaseOutcome = 'ok' | 'failed' | 'dry-ok' | 'dry-problems' | 'unknown';
 
 export interface PendingAsksList {
   type: 'pendingAsks';
@@ -833,19 +875,19 @@ export interface LaunchAgent {
   hueShift?: number;
   prompt?: string;
   model?: string;
-  effort?: AnonymousSchema_384;
-  supervision?: AnonymousSchema_385;
+  effort?: AnonymousSchema_404;
+  supervision?: AnonymousSchema_405;
 }
 
-export type AnonymousSchema_384 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export type AnonymousSchema_404 = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-export interface AnonymousSchema_385 {
-  kind: AnonymousSchema_386;
+export interface AnonymousSchema_405 {
+  kind: AnonymousSchema_406;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_386 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_406 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface FocusAgent {
   type: 'focusAgent';
@@ -894,16 +936,16 @@ export interface SetAgentRun {
 export interface SetSupervision {
   type: 'setSupervision';
   id: number;
-  scope: AnonymousSchema_411;
+  scope: AnonymousSchema_431;
 }
 
-export interface AnonymousSchema_411 {
-  kind: AnonymousSchema_412;
+export interface AnonymousSchema_431 {
+  kind: AnonymousSchema_432;
   workspaceId?: string;
   name?: string;
 }
 
-export type AnonymousSchema_412 = 'none' | 'workspace' | 'agents' | 'all';
+export type AnonymousSchema_432 = 'none' | 'workspace' | 'agents' | 'all';
 
 export interface SupervisionTeam {
   type: 'supervisionTeam';
@@ -998,6 +1040,15 @@ export interface OpenPath {
   type: 'openPath';
   path: string;
   id?: number;
+}
+
+export interface SetPasesFolder {
+  type: 'setPasesFolder';
+  folder: string;
+}
+
+export interface OpenLastPase {
+  type: 'openLastPase';
 }
 
 export interface RequestDiagnostics {

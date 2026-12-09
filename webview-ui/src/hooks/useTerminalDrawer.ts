@@ -2,7 +2,6 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { AgentRegistry } from '../agents/agentRegistry.js';
-import type { TabStatus } from '../components/AgentCard.js';
 import {
   TERMINAL_DRAWER_DEFAULT_HEIGHT_PX,
   TERMINAL_DRAWER_DEFAULT_WIDTH_PX,
@@ -13,6 +12,7 @@ import {
   TERMINAL_SIDEBAR_WIDTH_PX,
   TERMINAL_STRIP_HEIGHT_PX,
 } from '../constants.js';
+import type { TabStatus } from '../terminal/tabStatus.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import type { AgentKind } from '../views/agentViews.js';
 import { isVerticalDock, type TerminalDock } from './useTerminalDock.js';

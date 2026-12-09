@@ -307,6 +307,8 @@ function registerWebSocketRoute(
     store.on('broadcast', onBroadcast);
     if (privileged) options.runtime?.calendar?.clientJoined();
     if (privileged) options.runtime?.artifacts?.clientJoined();
+    if (privileged) options.runtime?.openPrs?.clientJoined();
+    if (privileged) options.runtime?.pases?.clientJoined();
 
     // Handle incoming client messages
     socket.on('message', (data: Buffer | string) => {
@@ -334,6 +336,8 @@ function registerWebSocketRoute(
       store.off('broadcast', onBroadcast);
       if (privileged) options.runtime?.calendar?.clientLeft();
       if (privileged) options.runtime?.artifacts?.clientLeft();
+      if (privileged) options.runtime?.openPrs?.clientLeft();
+      if (privileged) options.runtime?.pases?.clientLeft();
     });
   });
 }
@@ -345,6 +349,8 @@ export const PRIVILEGED_ONLY_BROADCASTS: ReadonlySet<string> = new Set([
   'prStatus',
   'upcomingMeetings',
   'artifactsList',
+  'openPrs',
+  'lastPase',
   'pendingAsks',
   'askResolutions',
 ]);

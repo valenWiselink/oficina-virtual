@@ -5,39 +5,39 @@
    (its font-size: 24px silently beat text-[...] sizing). */
 @import '@material-symbols/font-700/sharp.css' layer(base);
 
-/* Light office (the operator's preference): warm paper tones with Claude's
-   orange as the accent, flat and soft.
+/* Light office (2026-12-09, «Escritorio»): graphite greys with Jarvis's blue
+   as the one colour of action; amber stays only for what needs you.
    The embedded terminal is light or dark (TERMINAL_THEMES, terminalLook.ts):
-   by default whichever Claude Code's own theme is made for. Plus Jakarta Sans
-   is loaded in index.html. */
+   by default whichever Claude Code's own theme is made for. Geist is bundled
+   (main.tsx), weights 400/500/600 only. */
 :root {
   /* Core palette */
-  --color-bg: #fffdf9;
-  --color-bg-dark: #f8f3ed;
-  --color-bg-thumb: #f4eee6;
-  --color-border: #e8e0d5;
-  --color-border-strong: #d6cbbe;
-  --color-accent: #d97757;
-  /* As text it must read AA on every light surface (4.8:1 on bg-thumb). */
-  --color-accent-bright: #a94e2c;
-  /* Behind white text (buttons): 5:1, AA in both themes. */
-  --color-accent-solid: #b3532f;
-  --color-accent-solid-hover: #9c4728;
+  --color-bg: #fcfcfb;
+  --color-bg-dark: #f3f3f0;
+  --color-bg-thumb: #ebebe7;
+  --color-border: #e2e2dd;
+  --color-border-strong: #cfcfc9;
+  --color-accent: #2b6488;
+  /* As text it must read AA on every light surface (5.9:1 on bg-thumb). */
+  --color-accent-bright: #245a7c;
+  /* Behind white text (buttons): 6:1, AA in both themes. */
+  --color-accent-solid: #2b6488;
+  --color-accent-solid-hover: #214f6c;
 
   /* The backdrop through the day (dayTint.ts): only the backdrop changes,
      cards and text stay as they are. */
-  --color-sky-dusk: #f6e2d2;
-  --color-sky-night: #efe5d8;
+  --color-sky-dusk: #efeeeb;
+  --color-sky-night: #ebebe8;
 
   /* Text */
-  --color-text: #2a2521;
-  --color-text-2: #5b534b;
-  --color-text-muted: #71675d;
+  --color-text: #1c1c1a;
+  --color-text-2: #4f4f49;
+  --color-text-muted: #64645d;
 
   /* Buttons */
-  --color-btn-bg: #f4eee6;
-  --color-btn-hover: #ebe3d8;
-  --color-active-bg: #f6dccf;
+  --color-btn-bg: #ebebe7;
+  --color-btn-hover: #e1e1dc;
+  --color-active-bg: #dfe9f1;
 
   /* Sticky notes on cards */
   --color-note: #fdf3c7;
@@ -46,51 +46,52 @@
   /* Semantic */
   --color-reset-text: #a33a3a;
   --color-danger: #c8323a;
-  --color-warning: #c96a00;
+  --color-warning: #b35f00;
 
   /* Status */
-  --color-meeting-now: #a8421c;
+  --color-meeting-now: #245a7c;
   --color-meeting-now-text: #ffffff;
   --color-status-permission: #d38b12;
-  --color-status-permission-text: #8a5a06;
-  --color-status-permission-bg: #fcf0d6;
-  --color-status-active: #5f8aa6;
+  --color-status-permission-text: #7a4b00;
+  --color-status-permission-bg: #fbefd5;
+  --color-status-active: #4f7fa0;
   /* Jarvis: no avatar, one colour of its own (the films' HUD blue) */
-  --color-jarvis: #2f6a8f;
-  --color-status-success: #3b9257;
-  --color-pr-merged: #8250df;
+  --color-jarvis: #2b6488;
+  --color-status-success: #2f7a4a;
+  --color-pr-merged: #7346c9;
   --color-status-error: var(--color-danger);
 
   /* Shadow */
-  --shadow-soft: 0 1px 2px rgba(42, 37, 33, 0.05), 0 6px 18px rgba(42, 37, 33, 0.07);
+  --shadow-soft: 0 1px 2px rgba(28, 28, 26, 0.05), 0 4px 14px rgba(28, 28, 26, 0.06);
 
   /* Non-utility values */
-  --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(120, 100, 80, 0.18) 100%);
+  --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(60, 60, 55, 0.14) 100%);
   --btn-disabled-opacity: 0.35;
   color-scheme: light;
 }
 
-/* Dark office (Ajustes → Tema, appTheme.ts): the same warm family, dimmed —
-   brown-black paper, cream text, Claude's orange unchanged. */
+/* Dark office (Ajustes → Tema, appTheme.ts): the same greys at night, Jarvis's
+   blue lightened so it reads on them. */
 :root[data-theme='dark'] {
-  --color-bg: #2b2623;
-  --color-bg-dark: #1f1b19;
-  --color-bg-thumb: #26211e;
-  --color-border: #3b3430;
-  --color-border-strong: #51473f;
-  --color-accent: #d97757;
-  --color-accent-bright: #e58b6c;
+  --color-bg: #1c1c1f;
+  --color-bg-dark: #151517;
+  --color-bg-thumb: #26262a;
+  --color-border: #2f2f34;
+  --color-border-strong: #404047;
+  --color-accent: #8fbfdd;
+  --color-accent-bright: #9fcbe6;
+  --color-accent-solid-hover: #245a7c;
 
-  --color-sky-dusk: #251e1b;
-  --color-sky-night: #191614;
+  --color-sky-dusk: #141416;
+  --color-sky-night: #111113;
 
-  --color-text: #f1e9e0;
-  --color-text-2: #c9bdb1;
-  --color-text-muted: #a89c90;
+  --color-text: #ecece8;
+  --color-text-2: #bdbdb6;
+  --color-text-muted: #a0a099;
 
-  --color-btn-bg: #36302c;
-  --color-btn-hover: #423a35;
-  --color-active-bg: #4a3125;
+  --color-btn-bg: #2a2a2e;
+  --color-btn-hover: #333338;
+  --color-active-bg: #1f2d38;
 
   --color-note: #3a3320;
   --color-note-border: #5c5130;
@@ -99,17 +100,17 @@
   --color-danger: #e2575d;
   --color-warning: #e39a3c;
 
-  --color-meeting-now: #f0996f;
-  --color-meeting-now-text: #24130b;
+  --color-meeting-now: #8fbfdd;
+  --color-meeting-now-text: #0f1a22;
   --color-status-permission: #e3a43a;
   --color-status-permission-text: #f2c879;
   --color-status-permission-bg: #3a2e1d;
   --color-status-active: #7fa9c6;
-  --color-jarvis: #86b7d6;
-  --color-status-success: #5cb87a;
+  --color-jarvis: #8fbfdd;
+  --color-status-success: #6cc08a;
   --color-pr-merged: #a98bf0;
 
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.35);
   --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.35) 100%);
   color-scheme: dark;
 }
@@ -118,8 +119,7 @@
   /* 1px base so Tailwind spacing maps directly to pixels */
   --spacing: 1px;
 
-  --font-ui:
-    'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Text sizes (base = 14px) */
   --text-*: initial;

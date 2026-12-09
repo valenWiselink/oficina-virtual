@@ -108,8 +108,12 @@ export function OfficeActions({
           ref={launchRef}
           className="relative"
           data-tour="agente"
-          // Hover opens the folders without committing to a launch.
-          onMouseEnter={() => setIsDrawerOpen(true)}
+          // Hover opens the folders without committing to a launch: only a pointer
+          // that really moved, not one the layout slid under it (closing the
+          // terminal leaves it right here).
+          onPointerMove={(e) => {
+            if (!isDrawerOpen && (e.movementX !== 0 || e.movementY !== 0)) setIsDrawerOpen(true);
+          }}
           onMouseLeave={() => setIsDrawerOpen(false)}
         >
           <Button

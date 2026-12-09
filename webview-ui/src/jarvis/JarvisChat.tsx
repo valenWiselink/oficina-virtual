@@ -210,7 +210,7 @@ export function JarvisChat({
         <header className="shrink-0 flex items-start gap-10 px-14 py-10 border-b border-border bg-bg-dark">
           <JarvisRing mood={mood} size={30} />
           <div className="flex-1 min-w-0">
-            <div className="text-2xs font-bold tracking-[0.14em] text-jarvis">JARVIS</div>
+            <div className="text-2xs font-semibold tracking-[0.14em] text-jarvis">JARVIS</div>
             <p
               className="m-0 text-xs leading-snug text-text-2 line-clamp-2"
               title={jarvis ? jarvisLine(jarvis) : undefined}

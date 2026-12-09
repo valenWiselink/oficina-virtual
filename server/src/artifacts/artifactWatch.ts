@@ -29,8 +29,16 @@ interface FileProgress {
   pending?: PendingCalls;
 }
 
+/**
+ * What the reader understands. A state saved by an older reader keeps what it
+ * found but reads every transcript again: since reader 2 it also knows the
+ * claude-artifacts MCP server's tools, which older offsets had already passed.
+ */
+const READER = 2;
+
 interface SavedState extends ArtifactIndex {
   version: 1;
+  reader?: number;
   files: Record<string, FileProgress>;
   /** Every transcript was read once: from here on only what is new is left. */
   caughtUp: boolean;
@@ -47,10 +55,18 @@ interface ArtifactWatchDeps {
 }
 
 function loadState(file: string): SavedState {
-  const blank: SavedState = { ...emptyIndex(), version: 1, files: {}, caughtUp: false };
+  const blank: SavedState = {
+    ...emptyIndex(),
+    version: 1,
+    reader: READER,
+    files: {},
+    caughtUp: false,
+  };
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<SavedState>;
-    return saved.version === 1 && saved.artifacts && saved.files ? { ...blank, ...saved } : blank;
+    if (saved.version !== 1 || !saved.artifacts || !saved.files) return blank;
+    if (saved.reader === READER) return { ...blank, ...saved };
+    return { ...blank, ...saved, reader: READER, files: {}, caughtUp: false };
   } catch {
     // None yet or damaged: the transcripts still have it (those not cleaned up).
     return blank;

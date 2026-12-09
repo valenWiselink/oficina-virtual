@@ -191,7 +191,7 @@ export const JarvisPresence = forwardRef<
       </div>
       <p className="m-0 flex items-baseline gap-10 min-w-0" aria-live="polite">
         <span
-          className={`font-display font-bold tracking-tight text-text ${compact ? 'text-xl' : 'text-4xl'}`}
+          className={`font-display font-semibold tracking-tight text-text ${compact ? 'text-xl' : 'text-4xl'}`}
         >
           Jarvis
         </span>

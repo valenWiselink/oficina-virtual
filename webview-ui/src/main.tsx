@@ -2,6 +2,10 @@ import './index.css';
 // Bundled by Vite into the SPA's own CSS — the standalone server must serve
 // every asset itself (no CDN).
 import '@xterm/xterm/css/xterm.css';
+// The UI font, bundled too (it works offline): only the weights the design uses.
+import '@fontsource/geist/400.css';
+import '@fontsource/geist/500.css';
+import '@fontsource/geist/600.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

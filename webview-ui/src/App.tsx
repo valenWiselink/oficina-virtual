@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AgentRegistry } from './agents/agentRegistry.js';
 import { useEditAgent } from './agents/useEditAgent.js';
@@ -7,8 +7,6 @@ import { showTerminalOf } from './chat/chatMode.js';
 import { BroadcastDialog } from './command/BroadcastDialog.js';
 import { CommandPalette } from './command/CommandPalette.js';
 import { useCommandPaletteShortcut } from './command/usePaletteShortcut.js';
-import { AgentCardBar } from './components/AgentCardBar.js';
-import { drawerPull, officeRoom, stripOverlap } from './components/cardBar.js';
 import { CloseAgentConfirm } from './components/CloseAgentConfirm.js';
 import { ConnectionIndicator } from './components/ConnectionIndicator.js';
 import { DirectoryModal } from './components/DirectoryModal.js';
@@ -119,11 +117,6 @@ function App() {
     setHistoryTab(tab);
     setPanelTab('historial');
   };
-  // The selected agent, mirrored into React so the card bar highlights it.
-  const focusedAgentId = useSyncExternalStore(
-    useCallback((onChange: () => void) => getRegistry().subscribeSelection(onChange), []),
-    () => getRegistry().selectedAgentId,
-  );
 
   // Where the terminal panel docks, chosen in Ajustes. One screen for every
   // width (the phone's own shell went 2026-12-08): a narrow window stacks
@@ -242,21 +235,10 @@ function App() {
   // Opening an agent from anywhere (Alt+N, Ctrl+K, the history).
   const openAgent = handleClick;
   useOfficeKeys(officeViews, openAgent, officeViews);
-  const selectTab = terminalDrawer.select;
   // Jarvis's terminal is no tab: it shows only while you opened it (from its
   // conversation), and stays mounted so the bar can write to it.
   const jarvisId = jarvis?.id;
   jarvisIdRef.current = jarvisId;
-  // Its tab shows only while its terminal is open on purpose («Ver la terminal»).
-  const shownTabId = terminalDrawer.isOpen ? terminalDrawer.shownAgentId : null;
-  const drawerTabIds = terminalAgentIds.filter((id) => id !== jarvisId || id === shownTabId);
-  // The drawer's strip of tabs (see-through) lies over the office's edge.
-  const stripOver = stripOverlap(
-    terminalDock,
-    terminalAvailable &&
-      terminalAgentIds.length > 0 &&
-      (drawerTabIds.length > 0 || !officeReadOnly),
-  );
   const summonHome = jarvisHome(directories, officeViews);
   const summonJarvis =
     !officeReadOnly && terminalAvailable && summonHome
@@ -279,13 +261,6 @@ function App() {
       rejection: directoryRejection,
     },
   });
-
-  // Card click when there is no terminal pane to switch (a watch-only
-  // session): select the agent so its card stands out.
-  const handleCardSelect = (agentId: number) => {
-    transport.send({ type: 'focusAgent', id: agentId });
-    getRegistry().selectAndFollow(agentId);
-  };
 
   if (!layoutReady) {
     return <LoadingScreen />;
@@ -322,7 +297,6 @@ function App() {
     <div
       // @container: the header's actions shrink with the office, not the window.
       className="@container relative overflow-hidden flex flex-col flex-1 min-w-0 min-h-0"
-      style={officeRoom(stripOver)}
     >
       <OfficeScreen
         views={officeViews}
@@ -341,6 +315,7 @@ function App() {
           />
         }
         artifacts={<ArtifactsPanel />}
+        openAgentId={terminalDrawer.isOpen ? terminalDrawer.shownAgentId : null}
         headerActions={
           // A read-only office gets no actions: the server would refuse them all.
           officeReadOnly ? (
@@ -387,38 +362,24 @@ function App() {
       >
         <div className={`flex-1 min-h-0 flex ${DOCK_DIRECTION[terminalDock]}`}>
           {officeRegion}
-          {/* A terminal (the server has a working PTY, tokened page): the panel
-            with its tabs. Otherwise (watch-only) the card bar stands alone. */}
-          {terminalAvailable ? (
+          {/* A terminal (the server has a working PTY, tokened page): the panel.
+            Agents are opened, launched and closed from the threads panel and
+            the header (the column of tabs went on 2026-12-09). */}
+          {terminalAvailable && (
             <TerminalDrawer
               agentIds={terminalAgentIds}
-              onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
-              tabIds={drawerTabIds}
               shownAgentId={terminalDrawer.shownAgentId}
-              onSelectAgent={selectTab}
               onCloseAgent={handleCloseAgent}
               isOpen={terminalDrawer.isOpen}
               onClosePanel={terminalDrawer.close}
               dock={terminalDock}
-              style={drawerPull(stripOver)}
               sizePx={terminalDrawer.sizePx}
               onResizeStart={terminalDrawer.onResizeStart}
-              statusFor={terminalDrawer.statusFor}
               onStatusChange={terminalDrawer.onStatusChange}
               viewFor={(id) => agentViews.find((v) => v.id === id)}
               actions={agentActions}
               pinnedId={terminalDrawer.pinnedId}
               onTogglePin={terminalDrawer.togglePin}
-            />
-          ) : (
-            <AgentCardBar
-              agentIds={agents}
-              onNewAgent={officeReadOnly ? undefined : () => setLaunchSignal((n) => n + 1)}
-              focusedAgentId={focusedAgentId}
-              labelFor={(id) => agentViews.find((v) => v.id === id)?.name}
-              statusFor={terminalDrawer.statusFor}
-              onSelect={handleCardSelect}
-              onClose={handleCloseAgent}
             />
           )}
         </div>
