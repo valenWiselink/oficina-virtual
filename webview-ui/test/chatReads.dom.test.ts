@@ -16,8 +16,13 @@ import type { PrStatus } from '../../core/src/messages.ts';
 
 const statuses = new Map<string, PrStatus>();
 vi.mock('../src/prs/prStatusStore.ts', () => ({ usePrStatuses: () => statuses }));
+const sent: unknown[] = [];
+vi.mock('../src/transport/index.ts', () => ({
+  transport: { send: (msg: unknown) => sent.push(msg) },
+}));
 
 const { Markdown } = await import('../src/chat/Markdown.tsx');
+const { UserText } = await import('../src/chat/UserText.tsx');
 
 const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 env.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,17 +34,19 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   statuses.clear();
+  sent.length = 0;
 });
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
 });
 
-/** The chip's words, without its icon's ligature. */
-const label = (chip: Element) =>
-  [...chip.querySelectorAll('span:not(.material-symbols-sharp)')]
-    .map((s) => s.textContent)
-    .join('');
+/** An element's words, without its icons' ligatures. */
+const label = (chip: Element) => {
+  const copy = chip.cloneNode(true) as Element;
+  copy.querySelectorAll('.material-symbols-sharp').forEach((icon) => icon.remove());
+  return copy.textContent;
+};
 
 const render = (text: string) => act(() => root.render(createElement(Markdown, { text })));
 
@@ -78,10 +85,10 @@ describe('a chat answer', () => {
     assert.deepEqual(
       chips.map((c) => [label(c), c.dataset.pr]),
       [
-        ['#12abierto', 'open'],
-        ['#13borrador', 'draft'],
-        ['#9mergeado', 'merged'],
-        ['#7cerrado', 'closed'],
+        ['web #12Login con correoabierto', 'open'],
+        ['web #13el de estilosborrador', 'draft'],
+        ['web #9mergeado', 'merged'],
+        ['web #7cerrado', 'closed'],
       ],
     );
     assert.equal(chips[0].title, 'acme/web #12 · Login con correo');
@@ -94,7 +101,7 @@ describe('a chat answer', () => {
     const chip = host.querySelector<HTMLAnchorElement>('a.pr-chip');
     assert.ok(chip);
     assert.equal(chip.dataset.pr, 'unknown');
-    assert.equal(label(chip), '#40');
+    assert.equal(label(chip), 'web #40');
   });
 
   it('«Te toca:» is a plain paragraph at 500, with no box', () => {
@@ -111,5 +118,51 @@ describe('a chat answer', () => {
     render('La guía: https://code.claude.com/docs/en/statusline');
     assert.equal(host.querySelector('a.pr-chip'), null);
     assert.equal(host.querySelectorAll('a').length, 1);
+  });
+});
+
+const PDF = 'F:\\proyectos\\Wiselink\\development\\reports\\manuales\\tienda-nube\\tienda-nube.pdf';
+const buttons = () => [...host.querySelectorAll('button')];
+const button = (words: string) => buttons().find((b) => label(b) === words);
+
+describe('files and code in an answer', () => {
+  it('a path alone on its line is a card: name, folder cut in the middle, Abrir, Copiar ruta', () => {
+    render(`El instructivo quedó acá:\n${PDF}`);
+    assert.ok(host.textContent?.includes('tienda-nube.pdf'));
+    assert.ok(host.textContent?.includes('F:\\proyectos\\Wiselink\\…\\manuales\\tienda-nube'));
+    assert.ok([...host.querySelectorAll('[title]')].some((e) => e.getAttribute('title') === PDF));
+    assert.ok(button('Copiar ruta'));
+    act(() => button('Abrir')!.click());
+    assert.deepEqual(sent, [{ type: 'openPath', path: PDF, id: undefined }]);
+  });
+
+  it('a path inside a sentence is a chip with its name, the whole path on hover', () => {
+    render(`Está en ${PDF}, mirala.`);
+    const chip = buttons().find((b) => b.title === PDF);
+    assert.ok(chip);
+    assert.equal(label(chip), 'tienda-nube.pdf');
+    assert.equal(button('Copiar ruta'), undefined);
+    render('Mirá file:///F:/out/a%20b.mp4.');
+    assert.equal(label(buttons().find((b) => b.title === 'F:\\out\\a b.mp4')!), 'a b.mp4');
+  });
+
+  it('a code block has its own «Copiar»', () => {
+    render('```\ngh pr merge 41 --merge\n```');
+    assert.equal(host.querySelector('pre')?.textContent, 'gh pr merge 41 --merge');
+    assert.ok(button('Copiar'));
+  });
+});
+
+describe('your own message', () => {
+  it('keeps its text and turns a pasted file URL into a chip that opens it', () => {
+    const url =
+      'file:///F:/proyectos/Wiselink/development/reports/manuales/tienda-nube/tienda-nube.pdf';
+    act(() => root.render(createElement(UserText, { text: `${url} es largo\nacortalo` })));
+    const chip = buttons().find((b) => b.title === PDF);
+    assert.ok(chip);
+    assert.equal(label(chip), 'tienda-nube.pdf');
+    assert.ok(host.textContent?.endsWith(' es largo\nacortalo'));
+    act(() => chip.click());
+    assert.deepEqual(sent, [{ type: 'openPath', path: PDF, id: undefined }]);
   });
 });

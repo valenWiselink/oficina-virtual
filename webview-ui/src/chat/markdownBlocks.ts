@@ -1,6 +1,9 @@
+import { soloPath } from './fileRefs.js';
+
 /**
  * An agent's answer split into Markdown blocks: paragraphs, headings,
- * quotes, lists (nested), code, tables, rules and the "Te toca:" line.
+ * quotes, lists (nested), code, tables, rules, the "Te toca:" line and a
+ * line that is only a file path (drawn as a file card).
  * Pure, so it is tested without a DOM; Markdown.tsx draws the blocks as
  * React elements (never as HTML).
  */
@@ -19,6 +22,7 @@ export type MdBlock =
   | { kind: 'code'; lang: string; text: string }
   | { kind: 'table'; header: string[]; rows: string[][] }
   | { kind: 'yourTurn'; text: string }
+  | { kind: 'file'; path: string }
   | { kind: 'rule' };
 
 const FENCE = /^\s*```(.*)$/;
@@ -119,9 +123,28 @@ export function parseMarkdown(text: string): MdBlock[] {
     while (i < lines.length && !blank(lines[i]) && (para.length === 0 || !startsBlock(lines[i]))) {
       para.push(lines[i++].trim());
     }
-    blocks.push({ kind: 'para', lines: para });
+    blocks.push(...splitFiles(para));
   }
   return blocks;
+}
+
+/** A paragraph's lines, with each line that is only a path taken out as a
+ *  file block of its own ("Quedó acá:\nF:\…\x.pdf" → text, then the card). */
+function splitFiles(lines: string[]): MdBlock[] {
+  const out: MdBlock[] = [];
+  let run: string[] = [];
+  for (const line of lines) {
+    const path = soloPath(line);
+    if (!path) {
+      run.push(line);
+      continue;
+    }
+    if (run.length) out.push({ kind: 'para', lines: run });
+    run = [];
+    out.push({ kind: 'file', path });
+  }
+  if (run.length) out.push({ kind: 'para', lines: run });
+  return out;
 }
 
 /** A list from line `from`, whose items sit at `indent`; returns it and the

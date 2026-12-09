@@ -26,7 +26,7 @@ export interface JarvisLink {
 }
 
 /** «Mergear #2752»: a confirmation that shows what runs, then gh's answer. */
-function MergeButton({ ask }: { ask: PendingAskEntry }) {
+export function MergeButton({ ask }: { ask: PendingAskEntry }) {
   const [confirming, setConfirming] = useState(false);
   const state = useMergeState(ask.id);
   if (!ask.mergeUrl) return null;

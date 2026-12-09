@@ -64,7 +64,7 @@ export function ResolutionsTray() {
   return (
     <section
       aria-label="Lo que Jarvis entendió"
-      className="mx-10 mb-6 rounded-lg border border-border bg-bg px-10 py-6"
+      className="mb-6 rounded-lg border border-border bg-bg px-10 py-6"
     >
       <h3 className="m-0 text-2xs font-semibold uppercase tracking-wider text-text-2">
         Lo tomé así
