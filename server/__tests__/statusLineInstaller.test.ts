@@ -21,6 +21,8 @@ const {
   writeStatusLineFiles,
 } = await import('../src/usageLimits/statusLineInstaller.js');
 const { UsageLimitsWatch } = await import('../src/usageLimits/usageLimitsWatch.js');
+const { readStatusLineIntent, writeStatusLineIntent } =
+  await import('../src/usageLimits/statusLineIntent.js');
 
 const settingsPath = () => path.join(tmpBase, '.claude', 'settings.json');
 const readSettings = () => JSON.parse(fs.readFileSync(settingsPath(), 'utf-8'));
@@ -204,5 +206,87 @@ describe('UsageLimitsWatch', () => {
     });
     expect(await watch.setEnabled(true)).toBe(FOREIGN_STATUS_LINE_MESSAGE);
     expect(watch.message().setup).toBe('foreign');
+  });
+});
+
+describe('UsageLimitsWatch after an update', () => {
+  const intent = () => path.join(tmpBase, 'intent.json');
+  const watchFor = () =>
+    new UsageLimitsWatch({
+      broadcast: () => {},
+      packageRoot: fakePackage(),
+      file: path.join(tmpBase, 'limites.json'),
+      intentFile: intent(),
+    });
+  const ours = { type: 'command', command: STATUS_LINE_COMMAND, padding: 0 };
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+
+  it('turning it on or off is remembered', async () => {
+    const watch = watchFor();
+    await watch.setEnabled(true);
+    expect(readStatusLineIntent(intent())).toBe(true);
+    await watch.setEnabled(false);
+    expect(readStatusLineIntent(intent())).toBe(false);
+  });
+
+  it('a refused turn-on is not remembered', async () => {
+    writeSettings({ statusLine: { type: 'command', command: 'mine.sh' } });
+    await watchFor().setEnabled(true);
+    expect(readStatusLineIntent(intent())).toBeUndefined();
+  });
+
+  it('puts it back when it was on and the old uninstaller took it out', async () => {
+    writeSettings({ model: 'opus' });
+    writeStatusLineIntent(intent(), true);
+    const watch = watchFor();
+    watch.start();
+    await vi.waitFor(() => expect(readSettings().statusLine).toEqual(ours));
+    expect(readSettings().model).toBe('opus');
+    await vi.waitFor(() => expect(watch.message().setup).toBe('ours'));
+    watch.stop();
+  });
+
+  it('leaves it off when it was turned off, or never on', async () => {
+    writeSettings({ model: 'opus' });
+    const never = watchFor();
+    never.start();
+    await settle();
+    expect(readSettings().statusLine).toBeUndefined();
+    writeStatusLineIntent(intent(), false);
+    const off = watchFor();
+    off.start();
+    await settle();
+    expect(readSettings().statusLine).toBeUndefined();
+    never.stop();
+    off.stop();
+  });
+
+  it('never over the user’s own', async () => {
+    const mine = { type: 'command', command: 'mine.sh' };
+    writeSettings({ statusLine: mine });
+    writeStatusLineIntent(intent(), true);
+    const watch = watchFor();
+    watch.start();
+    await settle();
+    expect(readSettings().statusLine).toEqual(mine);
+    watch.stop();
+  });
+
+  it('an office that had it on before this remembers it', () => {
+    writeSettings({ statusLine: ours });
+    const watch = watchFor();
+    watch.start();
+    expect(readStatusLineIntent(intent())).toBe(true);
+    watch.stop();
+  });
+
+  it('taken out or replaced by hand while running: not put back', () => {
+    writeSettings({ statusLine: ours });
+    const watch = watchFor();
+    watch.start();
+    writeSettings({});
+    watch.refresh();
+    expect(readStatusLineIntent(intent())).toBe(false);
+    watch.stop();
   });
 });
