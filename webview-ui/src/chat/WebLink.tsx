@@ -10,7 +10,7 @@ import { urlLabel } from './webLinks.js';
  *   accent colour, as written, wrapping where it must.
  * - bubble: in your own bubble (bg-active-bg), the same light plate as a
  *   pasted path (FileChip «bubble»): a link icon and the address without its
- *   scheme, the whole address on hover.
+ *   scheme (whole, wrapping), the address with it on hover.
  */
 export function WebLink({
   href,
@@ -34,21 +34,23 @@ export function WebLink({
       </a>
     );
   }
+  // Inline, not a flex chip: a long address wraps inside the bubble instead
+  // of widening it past the screen (390 px, 2026-12-11).
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       title={href}
-      className="inline-flex items-center gap-[0.25em] max-w-full align-middle px-[0.35em] rounded-md no-underline font-medium leading-[1.45] bg-bg/70 text-text hover:bg-bg"
+      className="px-[0.35em] rounded-md no-underline font-medium leading-[1.45] break-all [box-decoration-break:clone] bg-bg/70 text-text hover:bg-bg"
     >
       <span
-        className="material-symbols-sharp shrink-0 text-[1.05em] leading-none text-accent"
+        className="material-symbols-sharp mr-[0.25em] align-[-0.15em] text-[1.05em] leading-none text-accent"
         aria-hidden="true"
       >
         link
       </span>
-      <span className="truncate">{urlLabel(text)}</span>
+      {urlLabel(text)}
     </a>
   );
 }
