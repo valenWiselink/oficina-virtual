@@ -1,4 +1,4 @@
-import { type ReactNode, useContext, useState } from 'react';
+import { Fragment, type ReactNode, useContext, useState } from 'react';
 
 import { Button } from '../components/ui/Button.js';
 import { TERMINAL_FONT_FAMILY } from '../constants.js';
@@ -11,6 +11,8 @@ import { type ListItem, type MdBlock, parseMarkdown } from './markdownBlocks.js'
 import { PathAgentContext } from './pathAgent.js';
 import { PrChip } from './PrChip.js';
 import { prRef } from './prRef.js';
+import { WebLink } from './WebLink.js';
+import { safeWebUrl, trimUrlEnd, WEB_URL_SOURCE } from './webLinks.js';
 
 /**
  * An agent's answer, formatted: paragraphs, headings, quotes, nested lists,
@@ -189,9 +191,19 @@ function Table({ header, rows }: { header: string[]; rows: string[][] }) {
 }
 
 /** Code, bold, links, file URLs and Windows drive paths (C:\…), which become
- *  clickable. A bare link never takes the punctuation that ends its sentence. */
-const INLINE =
-  /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\((?:https?:\/\/|file:\/\/\/|[A-Za-z]:[\\/])[^)\s]+\)|https?:\/\/[^\s)>]*[^\s)>.,;:!?»]|file:\/\/\/[^\s)>]*[^\s)>.,;:!?»]|(?<![\w:/\\])[A-Za-z]:[\\/][^\s"'`<>|*?]*[^\s"'`<>|*?.,;:!)\]}»])/g;
+ *  clickable. A bare web address is the one of webLinks.ts: linkPiece gives
+ *  the punctuation that ends its sentence back to the text. */
+const INLINE = new RegExp(
+  `(${[
+    /`[^`]+`/.source,
+    /\*\*[^*]+\*\*/.source,
+    /\[[^\]]+\]\((?:https?:\/\/|file:\/\/\/|[A-Za-z]:[\\/])[^)\s]+\)/.source,
+    WEB_URL_SOURCE,
+    /file:\/\/\/[^\s)>]*[^\s)>.,;:!?»]/.source,
+    /(?<![\w:/\\])[A-Za-z]:[\\/][^\s"'`<>|*?]*[^\s"'`<>|*?.,;:!)\]}»]/.source,
+  ].join('|')})`,
+  'gi',
+);
 
 /** A relative path the agent named in backticks: still code, but a click
  *  looks it up in the agent's folder (the server's openPath). */
@@ -233,24 +245,30 @@ function codePiece(body: string, key: number): ReactNode {
   );
 }
 
-/** A link (bare or [words](address)): a PR as its chip, a local path as a
- *  file chip, anything else as a web link. */
+/** An address with what to show: a PR as its chip, a local path as a file
+ *  chip, an http/https address as a web link, anything else as plain text
+ *  (no javascript:, no file: to a host — nothing opens by this road). */
+function linkTo(address: string, label: string | undefined, key: number): ReactNode {
+  const web = safeWebUrl(address);
+  if (web && prRef(web)) return <PrChip key={key} href={web} label={label} />;
+  const local = localPathOf(address);
+  if (local) return <FileChip key={key} path={local} label={label} />;
+  if (!web) return label ?? address;
+  return <WebLink key={key} href={web} text={label ?? address} />;
+}
+
+/** A link (bare or [words](address)); a bare web address leaves the
+ *  punctuation after it ("…/pull/3)." keeps its ")." as text). */
 function linkPiece(piece: string, key: number): ReactNode {
   const link = piece.match(/^\[([^\]]+)\]\((.+)\)$/);
-  const href = link ? link[2] : piece;
-  if (prRef(href)) return <PrChip key={key} href={href} label={link?.[1]} />;
-  const local = localPathOf(href);
-  if (local) return <FileChip key={key} path={local} label={link?.[1]} />;
+  if (link) return linkTo(link[2], link[1], key);
+  if (!/^https?:/i.test(piece)) return linkTo(piece, undefined, key);
+  const written = trimUrlEnd(piece);
   return (
-    <a
-      key={key}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-accent-bright no-underline hover:underline break-all"
-    >
-      {link ? link[1] : piece}
-    </a>
+    <Fragment key={key}>
+      {linkTo(written, undefined, 0)}
+      {piece.slice(written.length)}
+    </Fragment>
   );
 }
 
@@ -262,7 +280,7 @@ function inline(text: string): ReactNode[] {
     if (piece.startsWith('**')) {
       return (
         <strong key={i} className="font-semibold">
-          {piece.slice(2, -2)}
+          {inline(piece.slice(2, -2))}
         </strong>
       );
     }

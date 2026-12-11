@@ -134,9 +134,28 @@ describe('userTextParts', () => {
     ]);
   });
 
-  it('leaves web addresses and hosts as text', () => {
+  it('splits out web addresses whole (a drive letter inside one is not a path)', () => {
     expect(userTextParts('mirá https://x.com/C:/no y file://host/x')).toEqual([
-      { kind: 'text', text: 'mirá https://x.com/C:/no y file://host/x' },
+      { kind: 'text', text: 'mirá ' },
+      { kind: 'url', text: 'https://x.com/C:/no', href: 'https://x.com/C:/no' },
+      { kind: 'text', text: ' y file://host/x' },
+    ]);
+  });
+
+  it('reads the message of the 2026-12-11 screenshot: the PR address is a link', () => {
+    const pr = 'https://github.com/Wiselink/wiselink_frontend_webapp/pull/3445';
+    expect(userTextParts(`${pr}\nQue esta PR entre al pase`)).toEqual([
+      { kind: 'url', text: pr, href: pr },
+      { kind: 'text', text: '\nQue esta PR entre al pase' },
+    ]);
+  });
+
+  it('mixes paths and web addresses in order', () => {
+    expect(userTextParts(`${PDF} (ver https://x.com/a).`)).toEqual([
+      { kind: 'path', path: PDF },
+      { kind: 'text', text: ' (ver ' },
+      { kind: 'url', text: 'https://x.com/a', href: 'https://x.com/a' },
+      { kind: 'text', text: ').' },
     ]);
   });
 });
