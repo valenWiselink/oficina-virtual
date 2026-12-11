@@ -1,4 +1,5 @@
 import type { PendingAskEntry } from '../../../core/src/messages.js';
+import { LinkedText } from '../chat/UserText.js';
 import { Button } from '../components/ui/Button.js';
 import { type JarvisLink, MergeButton } from '../now/AskActions.js';
 import { useTellJarvis } from '../now/askHooks.js';
@@ -92,7 +93,7 @@ export function JarvisTeToca({
         className="flex-1 min-w-[12em] text-sm leading-snug text-text line-clamp-2 break-words"
         title={ask.text}
       >
-        {ask.text}
+        <LinkedText text={ask.text} />
       </span>
       {more > 0 &&
         (onShowAsks ? (

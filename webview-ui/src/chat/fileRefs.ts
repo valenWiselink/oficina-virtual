@@ -1,5 +1,6 @@
 import { findWindowsPaths, isRelativePath } from '../terminal/pathLinks.js';
 import { windowsPathOf } from '../terminal/terminalLinks.js';
+import { findWebUrls } from './webLinks.js';
 
 /**
  * Local files named in the chat: what a path looks like as a card or a chip
@@ -89,12 +90,15 @@ export function soloPath(line: string): string | null {
   return only && only.start === 0 && only.end === bare.length ? only.text : null;
 }
 
-export type UserTextPart = { kind: 'text'; text: string } | { kind: 'path'; path: string };
+export type UserTextPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'path'; path: string }
+  | { kind: 'url'; text: string; href: string };
 
 interface Found {
   start: number;
   end: number;
-  path: string;
+  part: UserTextPart;
 }
 
 function fileUrls(text: string): Found[] {
@@ -102,24 +106,35 @@ function fileUrls(text: string): Found[] {
   for (const m of text.matchAll(FILE_URL)) {
     const raw = m[0].replace(TRAILING, '');
     const path = localPathOf(raw);
-    if (path) found.push({ start: m.index, end: m.index + raw.length, path });
+    if (path)
+      found.push({ start: m.index, end: m.index + raw.length, part: { kind: 'path', path } });
   }
   return found;
 }
 
-/** Your message as text and paths (file URLs and Windows paths), in order;
- *  the text around them is kept exactly, line breaks included. */
+/** Your message as text, paths (file URLs and Windows paths) and web
+ *  addresses (http/https), in order; the text around them is kept exactly,
+ *  line breaks and the punctuation after a link included. */
 export function userTextParts(text: string): UserTextPart[] {
-  const found = [
+  const found: Found[] = [
+    ...findWebUrls(text).map(({ start, end, text, href }) => ({
+      start,
+      end,
+      part: { kind: 'url' as const, text, href },
+    })),
     ...fileUrls(text),
-    ...findWindowsPaths(text).map((m) => ({ start: m.start, end: m.end, path: m.text })),
+    ...findWindowsPaths(text).map(({ start, end, text: path }) => ({
+      start,
+      end,
+      part: { kind: 'path' as const, path },
+    })),
   ].sort((a, b) => a.start - b.start);
   const parts: UserTextPart[] = [];
   let at = 0;
   for (const f of found) {
     if (f.start < at) continue;
     if (f.start > at) parts.push({ kind: 'text', text: text.slice(at, f.start) });
-    parts.push({ kind: 'path', path: f.path });
+    parts.push(f.part);
     at = f.end;
   }
   if (at < text.length) parts.push({ kind: 'text', text: text.slice(at) });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { PendingAskEntry } from '../../../core/src/messages.js';
+import { LinkedText } from '../chat/UserText.js';
 import { Button } from '../components/ui/Button.js';
 import { closePendingAsk, takeBackPendingAsk } from './pendingAsksStore.js';
 import { askWhen } from './pendingAsksView.js';
@@ -34,7 +35,9 @@ export function DelegatedAsk({ ask, now }: { ask: PendingAskEntry; now: number }
   const by = ask.delegatedTo;
   return (
     <li className="flex flex-col gap-3 px-6 py-6 border-b border-border last:border-b-0">
-      <span className="text-xs text-text-2 break-words">{ask.text}</span>
+      <span className="text-xs text-text-2 break-words">
+        <LinkedText text={ask.text} />
+      </span>
       <span className="text-2xs text-text-muted">
         {by ? `lo hace «${by.agent}» · ${askWhen(by.at, now)}` : ask.from}
       </span>

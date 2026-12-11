@@ -13,7 +13,7 @@ import { type PendingMessage, picturesOf } from './chatStore.js';
 import { isLongAnswer, pendingNote, withoutChatHint } from './chatText.js';
 import { Markdown } from './Markdown.js';
 import { PathAgentContext } from './pathAgent.js';
-import { UserText } from './UserText.js';
+import { LinkedText, UserText } from './UserText.js';
 
 /**
  * The rows of a chat in the reading column (design «Lectura», 2026-12-09):
@@ -113,7 +113,7 @@ export function NoteBubble({ item, gap }: { item: ChatItem; gap: RowGap }) {
   return (
     <div className={`${GAP[gap]} self-start max-w-[85%] flex flex-col items-start gap-[0.2em]`}>
       <div className="bg-bg-thumb text-text-2 rounded-xl px-[0.75em] py-[0.45em] whitespace-pre-wrap break-words leading-relaxed text-[0.9em]">
-        {item.text}
+        <LinkedText text={item.text} />
       </div>
       <span className="text-2xs text-text-muted">
         {from} · {hm(item.at)}

@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 
 import type { Meeting, PendingAskEntry } from '../../../core/src/messages.js';
+import { LinkedText } from '../chat/UserText.js';
 import { Button } from '../components/ui/Button.js';
 import { useCalmMode } from '../effects/calmMode.js';
 import { seenAt } from '../identity/seenStore.js';
@@ -118,7 +119,7 @@ export function TocaRow({
       <span className="flex items-baseline gap-8">
         <span className="w-8 h-8 rounded-full shrink-0 border-2 border-accent" aria-hidden="true" />
         <span className="flex-1 min-w-0 text-sm text-text leading-snug break-words">
-          {ask.text}
+          <LinkedText text={ask.text} />
         </span>
       </span>
       <span className="pl-16 text-2xs text-text-2">
