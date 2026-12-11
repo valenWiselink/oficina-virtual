@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Meeting } from '../../../core/src/messages.js';
+import { CompactButton } from '../compact/CompactButton.js';
 import { JarvisChat } from '../jarvis/JarvisChat.js';
 import { useJarvisChatState } from '../jarvis/jarvisChatState.js';
 import type { AskedPermission } from '../jarvis/jarvisRules.js';
@@ -230,6 +231,7 @@ export function OfficeScreen({
             permissionsOnly
             bare
             onShowAsks={showAsks}
+            barButtons={<CompactButton />}
             aboveBox={
               <>
                 <ResolutionsTray />

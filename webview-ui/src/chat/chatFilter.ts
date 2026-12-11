@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { onStorageChange } from '../storageSync.js';
+
 /**
  * What Jarvis's chat shows (2026-12-09, design «Lectura»): everything, or only
  * the messages, without the lines of what he did with the agents (who he
@@ -30,6 +32,14 @@ export function setChatFilter(next: ChatFilter): void {
   }
   for (const l of listeners) l();
 }
+
+// Changed in the office's other window (the compact chat or the big one).
+onStorageChange(KEY, () => {
+  const next = recall();
+  if (next === filter) return;
+  filter = next;
+  for (const l of listeners) l();
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);

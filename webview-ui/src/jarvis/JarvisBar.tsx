@@ -219,6 +219,7 @@ export function JarvisBar({
   mute,
   waiting,
   onShowAsks,
+  extra,
 }: {
   jarvis: AgentView;
   actions: AgentActions;
@@ -227,6 +228,8 @@ export function JarvisBar({
   /** How many «Te toca» wait on him now. */
   waiting: number;
   onShowAsks?: () => void;
+  /** The host's own icons, first on the right. */
+  extra?: ReactNode;
 }) {
   return (
     <div className="shrink-0 flex flex-wrap items-center gap-x-8 gap-y-4 px-10 py-6 border-b border-border">
@@ -234,6 +237,7 @@ export function JarvisBar({
       {waiting > 0 && <TocaCount count={waiting} onShow={onShowAsks} />}
       <span className="flex-1" />
       <div className="flex items-center gap-2">
+        {extra}
         {mute}
         {actions.onOpenTerminal && (
           <Button

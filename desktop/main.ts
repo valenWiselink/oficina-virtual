@@ -4,15 +4,27 @@
  * tray icon so closing the window leaves the agents working, and the hooks
  * and updates a PC without Node needs. See desktop/README in the repo docs.
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Tray,
+} from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 
 import { readState, savedBounds, trackBounds, writeState } from './appState.js';
 import { PAPER } from './colors.js';
+import { COMPACT_SHORTCUT, CompactChat } from './compactChat.js';
 import { runHookIfAsked, runUninstallIfAsked } from './hookRelay.js';
+import { guardLinks } from './links.js';
 import { type Office, openOffice, redactToken, stopServer } from './office.js';
 import { errorPage, startingPage } from './pages.js';
+import { present } from './present.js';
 import { Updates, updatesEnabled } from './updates.js';
 
 const APP_ID = 'com.oficina.virtual';
@@ -42,6 +54,7 @@ function startApp(): void {
   let tray: Tray | null = null;
   let office: Office | null = null;
   let updates: Updates | null = null;
+  let compact: CompactChat | null = null;
   let quitting = false;
   let restarts = 0;
 
@@ -68,8 +81,7 @@ function startApp(): void {
     }
     if (!win) return;
     if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
+    present(win);
   };
 
   app.on('second-instance', show);
@@ -94,19 +106,11 @@ function startApp(): void {
     });
     if (state.maximized) win.maximize();
     trackBounds(win);
-    win.once('ready-to-show', () => win?.show());
+    win.once('ready-to-show', () => win && present(win));
     // A new page may be an office too old to show updates (updateDialogs.ts).
     win.webContents.on('did-start-loading', () => updates?.pageLoading());
     // Links to anything but the office open in the default browser.
-    win.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
-      return { action: 'deny' };
-    });
-    win.webContents.on('will-navigate', (event, url) => {
-      if (office && url.startsWith(`http://127.0.0.1:${office.port}/`)) return;
-      event.preventDefault();
-      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
-    });
+    guardLinks(win, () => office?.url);
     // Closing leaves the office running in the tray (the agents keep working).
     win.on('close', (event) => {
       if (quitting) return;
@@ -129,6 +133,7 @@ function startApp(): void {
 
   const quit = async () => {
     quitting = true;
+    compact?.allowClose();
     if (office?.child) await stopServer(office.child);
     app.quit();
   };
@@ -138,6 +143,12 @@ function startApp(): void {
     tray.setToolTip('Oficina virtual');
     const items: Electron.MenuItemConstructorOptions[] = [
       { label: 'Abrir la oficina', click: show },
+      {
+        label: 'Chat con Jarvis',
+        accelerator: COMPACT_SHORTCUT,
+        registerAccelerator: false,
+        click: () => compact?.toggle(),
+      },
       ...(updatesEnabled()
         ? [
             {
@@ -163,6 +174,7 @@ function startApp(): void {
       office = await openOffice(appRoot, log);
       watchServer(office);
       await win?.loadURL(office.url);
+      compact?.officeChanged();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log(`[app] ${message}`);
@@ -206,6 +218,7 @@ function startApp(): void {
   app.on('before-quit', (event) => {
     if (quitting || !office?.child || office.child.exitCode !== null) {
       quitting = true;
+      compact?.allowClose();
       return;
     }
     event.preventDefault();
@@ -213,6 +226,23 @@ function startApp(): void {
   });
   // Every window closed (hidden, really): stay in the tray.
   app.on('window-all-closed', () => {});
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+
+  // Jarvis's chat alone, small and above the other apps (compactChat.ts).
+  const startCompact = () => {
+    compact = new CompactChat({
+      iconPath,
+      preload: path.join(__dirname, 'preload.js'),
+      officeUrl: () => office?.url,
+      showOffice: show,
+      hideOffice: () => win?.hide(),
+      log,
+    });
+    const taken = !globalShortcut.register(COMPACT_SHORTCUT, () => compact?.toggle());
+    if (taken)
+      log(`[app] Otro programa usa ${COMPACT_SHORTCUT}: el chat de Jarvis queda sin atajo`);
+    compact.setShortcut(taken ? undefined : COMPACT_SHORTCUT);
+  };
 
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
@@ -222,8 +252,9 @@ function startApp(): void {
       if (win && !win.isDestroyed()) win.webContents.send('oficina:update-changed', state);
     });
     updates.start();
+    startCompact();
     buildTray();
     createWindow();
-    void open();
+    void open().then(() => compact?.restore());
   });
 }

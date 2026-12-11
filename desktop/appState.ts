@@ -4,6 +4,20 @@ import * as path from 'path';
 
 import type { ReleaseNote, WhatsNew } from './updateNotes.js';
 
+/** Jarvis's compact chat (compactChat.ts). */
+export interface CompactState {
+  /** Shown when the app closed (it opens again the same way). */
+  open?: boolean;
+  /** Folded into its round button. */
+  collapsed?: boolean;
+  /** The chat's place and size; the button sits on its top right corner. */
+  bounds?: Rectangle;
+  /** Above the other apps (on unless turned off). */
+  onTop?: boolean;
+  /** The office's theme last time (the window's colour before it paints). */
+  dark?: boolean;
+}
+
 /** Small things the app remembers between runs (%APPDATA%\Oficina virtual). */
 interface AppState {
   bounds?: Rectangle;
@@ -16,6 +30,7 @@ interface AppState {
   pendingUpdate?: { version: string; notes: ReleaseNote[] };
   /** What's new, until the page says it was shown and closed. */
   whatsNew?: WhatsNew;
+  compact?: CompactState;
 }
 
 const file = () => path.join(app.getPath('userData'), 'estado.json');

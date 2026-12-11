@@ -58,6 +58,25 @@ npm run pack:win       # unpacked app only: release/win-unpacked/
   script with `ELECTRON_RUN_AS_NODE` and `stdio: 'inherit'` (Electron's main
   process itself reads an EMPTY stdin — measured — so it must not read it) and
   passes its own start time (`OFICINA_HOOK_SPAWNED_AT`).
+- Jarvis's compact chat (`compactChat.ts`, 2026-12-11): his chat alone in a
+  small frameless window above the other apps (the pin in its bar turns that
+  off), opened by the icon in Jarvis's bar (the office hides), the tray's
+  «Chat con Jarvis» or Ctrl+Alt+J (`globalShortcut`, toggles). It is the same
+  office page with `?vista=compacta` (`webview-ui/src/compact/`): its own
+  socket, the same conversation; it mounts Jarvis's terminal hidden (writing
+  goes through it; a hidden pane never resizes the PTY). It never sounds nor
+  notifies (`compactView` in `notificationSound.ts`/`windowsNotify.ts`): the
+  big window does, hidden or not, and plays his voice. «–» folds it into a
+  round button: a separate transparent window with a data: page
+  (`bubblePage.ts`, dragged by hand through IPC: a drag region would eat its
+  click) on the chat's top right corner; the chat opens again from where the
+  button is. `estado.json` → `compact` keeps open/folded, bounds, on top. The
+  two pages share localStorage (theme, chat filter and letter, Jarvis muted:
+  `storageSync.ts` listens to `storage`) and two BroadcastChannels:
+  `oficina.jarvis.voz` («callar», what he is saying) and `oficina.ventanas`
+  (the compact one asks the office to open an agent or Jarvis's terminal).
+  `OFICINA_VENTANAS_QUIETAS=1` shows every window without the focus (test
+  runs on someone's PC).
 - The uninstaller runs the exe with `--oficina-uninstall-hooks`
   (`dist/cli.js --uninstall-hooks`).
 - Updates (`updates.ts`): checked at start and every 20 min, downloaded on

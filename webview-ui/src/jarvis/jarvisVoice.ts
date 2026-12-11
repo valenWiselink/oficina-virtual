@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { JarvisVoiceStatus } from '../../../core/src/messages.js';
+import { onStorageChange } from '../storageSync.js';
 import { transport } from '../transport/index.js';
 import {
   arrived,
@@ -73,6 +74,38 @@ function set(change: Partial<JarvisVoiceState>): void {
   for (const l of listeners) l();
 }
 
+/**
+ * The office's other window (the desktop app's compact chat, or the big one):
+ * only the window that asked plays the audio, so «Callar» (Esc, talking to
+ * him) is said to every window, and the one that plays says what it is
+ * saying (his ring turns in both).
+ */
+type VoiceNews = { type: 'callar' } | { type: 'hablando'; speaking?: JarvisVoiceState['speaking'] };
+const otherWindows =
+  typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('oficina.jarvis.voz');
+otherWindows?.addEventListener('message', (e: MessageEvent<VoiceNews>) => {
+  if (e.data?.type === 'callar') quietHere();
+  else if (e.data?.type === 'hablando' && !audio) set({ speaking: e.data.speaking });
+});
+
+function setSpeaking(speaking: JarvisVoiceState['speaking']): void {
+  set({ speaking });
+  otherWindows?.postMessage({ type: 'hablando', speaking } satisfies VoiceNews);
+}
+
+// Silenced or sped up in the other window.
+onStorageChange(MUTED_KEY, () => {
+  const muted = readMuted();
+  if (muted === state.muted) return;
+  if (muted) quietHere();
+  set({ muted });
+});
+onStorageChange(SPEED_KEY, () => {
+  const speed = readSpeed();
+  if (audio) paced(audio, speed);
+  set({ speed });
+});
+
 transport.onMessage((msg) => {
   if (msg.type === 'jarvisVoiceStatus') {
     set({ status: msg, error: msg.error });
@@ -110,13 +143,14 @@ function play(u: Utterance): void {
   const a = new Audio(u.src);
   paced(a, state.speed);
   audio = a;
-  set({ speaking: { key: u.key, text: u.text ?? '' }, error: undefined });
+  set({ error: undefined });
+  setSpeaking({ key: u.key, text: u.text ?? '' });
   const done = () => {
     if (audio !== a) return;
     audio = undefined;
     line = finished(line, u.key);
     // Straight into the next one, without the subtitles blinking in between.
-    if (!next()) set({ speaking: undefined });
+    if (!next()) setSpeaking(undefined);
   };
   a.onended = done;
   a.onerror = done;
@@ -151,16 +185,23 @@ export function sayTest(text: string): void {
 }
 
 /** Quiet now: what it was saying stops and nothing in line is said (Esc,
- *  «Callar», talking to it). */
+ *  «Callar», talking to it), in this window and the office's other one. */
 export function stopJarvis(): void {
+  quietHere();
+  otherWindows?.postMessage({ type: 'callar' } satisfies VoiceNews);
+}
+
+function quietHere(): void {
   line = emptyQueue();
   clearTimeout(expiry);
+  const playing = !!audio;
   if (audio) {
     const a = audio;
     audio = undefined;
     a.pause();
   }
-  if (state.speaking) set({ speaking: undefined });
+  if (playing) setSpeaking(undefined);
+  else if (state.speaking) set({ speaking: undefined });
 }
 
 export function setJarvisMuted(muted: boolean): void {
@@ -169,7 +210,7 @@ export function setJarvisMuted(muted: boolean): void {
   } catch {
     // Not kept: it applies to this window until it reloads.
   }
-  if (muted) stopJarvis();
+  if (muted) quietHere();
   set({ muted });
 }
 

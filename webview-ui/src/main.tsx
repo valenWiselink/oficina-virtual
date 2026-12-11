@@ -11,6 +11,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App.tsx';
+import { CompactApp } from './compact/CompactApp.js';
+import { compactView } from './compact/compactBridge.js';
 import { initAppTheme } from './effects/appTheme.js';
 import { isBrowserRuntime } from './runtime';
 import { forgetGoneKeys } from './storageCleanup.js';
@@ -25,7 +27,8 @@ async function main() {
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      {/* The desktop app's compact chat with Jarvis, or the whole office. */}
+      {compactView ? <CompactApp /> : <App />}
     </StrictMode>,
   );
 }

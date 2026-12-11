@@ -1,3 +1,4 @@
+import { compactView } from '../compact/compactBridge.js';
 import { isFocused, noteWhileFocused } from '../focus/focusMode.js';
 import { officeSoundsForYou } from '../notificationSound.js';
 
@@ -21,6 +22,8 @@ export function notifyWindows(
   tag: string,
   urgent = !tag.startsWith(WAIT_TAG_PREFIX),
 ): void {
+  // The office's own window gives the notice; the compact chat would repeat it.
+  if (compactView) return;
   if (!urgent && isFocused()) {
     noteWhileFocused('tetoca');
     return;
