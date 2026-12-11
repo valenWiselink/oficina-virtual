@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { onStorageChange } from '../storageSync.js';
 import { isNightHour } from './dayPhase.js';
 
 /**
@@ -52,6 +53,15 @@ export function initAppTheme(): void {
   setInterval(apply, CHECK_MS);
 }
 
+// Chosen in the office's other window (the compact chat or the big one).
+onStorageChange(KEY, () => {
+  const next = recall();
+  if (next === choice) return;
+  choice = next;
+  apply();
+  for (const l of listeners) l();
+});
+
 export function setAppThemeChoice(next: AppThemeChoice): void {
   choice = next;
   try {
@@ -70,4 +80,9 @@ function subscribe(listener: () => void): () => void {
 
 export function useAppThemeChoice(): AppThemeChoice {
   return useSyncExternalStore(subscribe, () => choice);
+}
+
+/** The look on screen now (light or dark), also under «Según la hora». */
+export function useAppTheme(): AppTheme {
+  return useSyncExternalStore(subscribe, () => applied);
 }

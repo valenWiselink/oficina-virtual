@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { compactView } from './compact/compactBridge.js';
 import {
   BONK_SOUND,
   CHEER_NOTES,
@@ -80,6 +81,9 @@ export function useSoundMode(): SoundMode {
 /** Play, if the chosen mode lets this kind through (`needsYou`: it calls you). */
 async function play(schedule: (ctx: AudioContext) => void, needsYou: boolean): Promise<void> {
   if (mode === 'none' || (mode === 'needs' && !needsYou)) return;
+  // Jarvis's compact chat is the office's second window: the big one, even
+  // hidden in the tray, already sounds.
+  if (compactView) return;
   try {
     audioCtx ??= new AudioContext();
     // Resume a suspended context (browsers suspend it until a user gesture).

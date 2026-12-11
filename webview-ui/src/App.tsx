@@ -7,6 +7,7 @@ import { showTerminalOf } from './chat/chatMode.js';
 import { BroadcastDialog } from './command/BroadcastDialog.js';
 import { CommandPalette } from './command/CommandPalette.js';
 import { useCommandPaletteShortcut } from './command/usePaletteShortcut.js';
+import { useOfficeRequests } from './compact/officeRequests.js';
 import { CloseAgentConfirm } from './components/CloseAgentConfirm.js';
 import { ConnectionIndicator } from './components/ConnectionIndicator.js';
 import { DirectoryModal } from './components/DirectoryModal.js';
@@ -234,6 +235,11 @@ function App() {
   );
   // Opening an agent from anywhere (Alt+N, Ctrl+K, the history).
   const openAgent = handleClick;
+  // Asked from the desktop app's compact chat with Jarvis (compact/).
+  useOfficeRequests(openAgent, (id) => {
+    showTerminalOf(id);
+    handleClick(id);
+  });
   useOfficeKeys(officeViews, openAgent, officeViews);
   // Jarvis's terminal is no tab: it shows only while you opened it (from its
   // conversation), and stays mounted so the bar can write to it.

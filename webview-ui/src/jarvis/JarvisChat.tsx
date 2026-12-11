@@ -1,12 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
-import type { Meeting } from '../../../core/src/messages.js';
 import { useChatFilter } from '../chat/chatFilter.js';
 import { ChatPane } from '../chat/ChatPane.js';
 import { Button } from '../components/ui/Button.js';
-import { useNow } from '../hooks/useNow.js';
-import { useUpcomingMeetings } from '../meetings/meetingsStore.js';
-import { usePendingAsks } from '../pendingAsks/pendingAsksStore.js';
 import { sendToAgent, useWritableAgents } from '../terminal/agentInput.js';
 import type { AgentActions } from '../views/agentActions.js';
 import type { AgentView } from '../views/agentViews.js';
@@ -23,9 +19,7 @@ import { JarvisTeToca } from './JarvisTeToca.js';
 import { setJarvisMuted } from './jarvisVoice.js';
 import { clearReply, type ReplyTarget, replyText, useReplyTarget } from './replyTo.js';
 import { talkToJarvis } from './talk.js';
-import { waitingNow } from './teTocaRules.js';
-
-const NO_MEETINGS: Meeting[] = [];
+import { useWaitingAsks } from './useWaitingAsks.js';
 
 /** How long it has been listening, «0:42». */
 function ListenClock({ since }: { since: number | undefined }) {
@@ -127,15 +121,6 @@ function MicButton({ jarvisId, ears }: { jarvisId: number; ears: EarsState }) {
       </span>
     </Button>
   );
-}
-
-/** What waits on Valentín now, as «Hilos» lists it (teTocaRules). */
-function useWaitingAsks() {
-  const list = usePendingAsks();
-  const now = useNow();
-  const meetingsMsg = useUpcomingMeetings();
-  const meetings = meetingsMsg?.connected ? meetingsMsg.meetings : NO_MEETINGS;
-  return waitingNow(list?.open ?? [], now, meetings);
 }
 
 /** The ask you are answering, quoted above the box; ✕ drops it. */
@@ -242,6 +227,7 @@ export function JarvisChat({
   shapeText,
   bare = false,
   onShowAsks,
+  barButtons,
 }: {
   jarvis: AgentView | undefined;
   actions: AgentActions;
@@ -265,6 +251,8 @@ export function JarvisChat({
   bare?: boolean;
   /** Shows the whole «Te toca» list (the office's «Hilos»). */
   onShowAsks?: () => void;
+  /** The host's own icons in Jarvis's bar (the office's «chat compacto»). */
+  barButtons?: ReactNode;
 }) {
   const { voice, notice, earsLine, noteText, note, speaks, ears } = state;
   const reply = useReplyTarget();
@@ -293,6 +281,7 @@ export function JarvisChat({
           mute={bare ? mute : undefined}
           waiting={waiting.length}
           onShowAsks={onShowAsks}
+          extra={barButtons}
         />
       )}
       {(notice || earsLine || noteText) && (

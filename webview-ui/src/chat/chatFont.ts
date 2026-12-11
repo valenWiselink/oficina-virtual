@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { CHAT_FONT_SIZE_PX } from '../constants.js';
+import { onStorageChange } from '../storageSync.js';
 
 /** One font size for the chat view (the terminal keeps its own), remembered
  *  in this browser. */
@@ -39,6 +40,14 @@ export function zoomChatFont(step: number): void {
   }
   for (const l of listeners) l();
 }
+
+// Changed in the office's other window (the compact chat or the big one).
+onStorageChange(KEY, () => {
+  const next = recall();
+  if (next === size) return;
+  size = next;
+  for (const l of listeners) l();
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
